@@ -1,0 +1,227 @@
+import { flushAudit } from "../models/Operations.js";
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { randomBytes } from "node:crypto";
+import mongoose from "mongoose";
+import { MongoMemoryReplSet } from "mongodb-memory-server-core";
+import { createApp } from "../app.js";
+import { connectDB } from "../config/db.js";
+import Staff from "../models/Staff.js";
+import Session from "../models/Session.js";
+import Batch from "../models/Batch.js";
+import { day } from "../controllers/reports.js";
+let db, server, token;
+before(async () => {
+  db = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  await connectDB(db.getUri("workflow"));
+  server = createApp().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const admin = await Staff.register({
+    email: "admin@example.test",
+    password: randomBytes(16).toString("hex"),
+    role: "admin",
+  });
+  token = (await Session.issue(admin.id)).token;
+});
+after(async () => {
+  if (server) await new Promise((resolve) => server.close(resolve));
+  await flushAudit();
+  await mongoose.disconnect();
+  await db?.stop();
+});
+async function call(method, path, body, status = 200, key = token) {
+  const response = await fetch(
+    "http://127.0.0.1:" + server.address().port + "/api/" + path,
+    {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + key,
+      },
+      body: JSON.stringify(body),
+    },
+  );
+  if (response.headers.get("content-type")?.includes("pdf")) {
+    assert.equal(response.status, 200);
+    return Buffer.from(await response.arrayBuffer());
+  }
+  const data = response.status === 204 ? null : await response.json();
+  assert.equal(response.status, status, path + " " + (data?.error ?? ""));
+  return data;
+}
+test("roles, revocation, reset code replay prevention and password changes", async () => {
+  const email = "pharm@example.test",
+    password = randomBytes(14).toString("hex");
+  const staff = await call("POST", "auth/staff", { email, password }, 201);
+  const login = async (pw) =>
+    (await call("POST", "auth/login", { email, password: pw })).token;
+  const first = await login(password);
+  const path = "staff/" + staff.id;
+  await call("GET", "dashboard", undefined, 403, first);
+  await call("PATCH", path, { name: "Demo staff", active: false });
+  await call("GET", "auth/me", undefined, 401, first);
+  await call("PATCH", path, { active: true });
+  await call("GET", "auth/me", undefined, 401, first);
+  await call("POST", "auth/forgot-password", { email }, 202, "");
+  assert.ok((await call("GET", "staff")).items.some((x) => x.resetRequestedAt));
+  const reset = await call("POST", path + "/reset-code");
+  const data = { token: reset.token, newPassword: password + "X" };
+  await call("POST", "auth/reset-password", data, 204, "");
+  await call("POST", "auth/reset-password", data, 400, "");
+  const next = await login(data.newPassword);
+  await call(
+    "POST",
+    "auth/change-password",
+    { currentPassword: data.newPassword, newPassword: password + "Y" },
+    204,
+    next,
+  );
+  await call("GET", "auth/me", undefined, 401, next);
+  assert.ok(await login(password + "Y"));
+});
+test("catalog, orders, atomic checkout, PDF, refund, dashboard and audit", async () => {
+  await call("PUT", "content", {
+    hospital: "Test Hospital",
+    services: ["Pharmacy"],
+    profiles: [{ name: "Demo", title: "Pharmacist" }],
+    hours: "Weekdays",
+  });
+  assert.equal(
+    (await call("GET", "content", undefined, 200, "")).hospital,
+    "Test Hospital",
+  );
+  const med = await call(
+    "POST",
+    "medicines",
+    {
+      name: "Test product",
+      manufacturer: "Example",
+      form: "Tablet",
+      strength: "10 mg",
+      category: "General",
+      priceMinor: 250,
+    },
+    201,
+  );
+  const product = "medicines/" + med._id;
+  await call("PUT", product, {
+    priceMinor: 300,
+    description: "Sample",
+    imageUrl: "https://example.org/test.png",
+  });
+  assert.equal((await call("GET", product)).priceMinor, 300);
+  assert.equal(
+    (await call("GET", "medicines?category=General&minPrice=300")).items.length,
+    1,
+  );
+  assert.deepEqual(await call("GET", "medicines/categories"), ["General"]);
+  const supplier = await call("POST", "suppliers", { name: "Example" }, 201);
+  const vendor = "suppliers/" + supplier._id;
+  await call("PUT", vendor, { phone: "000000" });
+  assert.equal((await call("GET", vendor)).phone, "000000");
+  const batch = await call(
+    "POST",
+    "inventory/purchases",
+    {
+      supplierId: supplier._id,
+      medicineId: med._id,
+      reference: "P1",
+      batchNumber: "B1",
+      quantity: 10,
+      expiryDate: day(5),
+      costMinor: 150,
+    },
+    201,
+  );
+  assert.equal(
+    (await call("GET", "inventory/purchases")).items[0].received,
+    10,
+  );
+  const line = { batchId: batch._id, quantity: 3 };
+  const bill = { reference: "S1", items: [line] };
+  await call(
+    "POST",
+    "sales",
+    { ...bill, items: [line, { batchId: med._id, quantity: 1 }] },
+    409,
+  );
+  assert.equal((await Batch.findById(batch._id)).quantity, 10);
+  const sale = await call("POST", "sales", bill, 201);
+  assert.equal(sale.totalMinor, 900);
+  await call("POST", "sales", bill, 409);
+  const path = "sales/" + sale._id;
+  const refund = { ...line, quantity: 1, reason: "Damaged", reference: "R1" };
+  await call("POST", path + "/returns", refund);
+  await call("POST", path + "/returns", refund, 409);
+  await call(
+    "POST",
+    path + "/returns",
+    { ...refund, reference: "R2", quantity: 3 },
+    409,
+  );
+  assert.equal(
+    (await call("GET", "sales/revenue?period=month")).items[0].netMinor,
+    600,
+  );
+  const pdf = await call("GET", path + "/invoice");
+  assert.equal(pdf.toString("ascii", 0, 4), "%PDF");
+  if (process.env.TEST_PDF_PATH)
+    await (
+      await import("node:fs/promises")
+    ).writeFile(process.env.TEST_PDF_PATH, pdf);
+  const dashboard = await call("GET", "dashboard");
+  assert.equal(dashboard.available, 7);
+  assert.equal(dashboard.valueMinor, 1050);
+  assert.equal(dashboard.expiringBatches, 1);
+  assert.equal(
+    (await call("GET", "inventory/movements?batchId=" + batch._id)).items
+      .length,
+    2,
+  );
+  const dispose = "inventory/batches/" + batch._id + "/dispose";
+  await call("POST", dispose, { reason: "Expired" }, 404);
+  await Batch.updateOne({ _id: batch._id }, { expiryDate: day(-1) });
+  assert.equal((await call("GET", "inventory/alerts")).expired.length, 1);
+  await call("POST", dispose, { reason: "Expired" });
+  assert.equal((await Batch.findById(batch._id)).quantity, 0);
+  await call("DELETE", product);
+  await call("GET", product, undefined, 404);
+  await call("DELETE", vendor);
+  assert.equal((await call("GET", "suppliers")).items.length, 0);
+  assert.ok((await call("GET", "audit")).items.length);
+});
+
+test("backup restores to a separate empty database without login sessions", async () => {
+  const { execFile } = await import("node:child_process");
+  const { promisify } = await import("node:util");
+  const { mkdtemp, unlink, rmdir } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "hospital-backup-"));
+  const file = join(dir, "backup.gz");
+  const target = db.getUri("restored");
+  const exec = (mode) =>
+    promisify(execFile)(process.execPath, ["scripts/database.js", mode, file], {
+      env: {
+        ...process.env,
+        MONGO_URI: db.getUri("workflow"),
+        RESTORE_URI: target,
+      },
+    });
+  await flushAudit();
+  await exec("backup");
+  await exec("restore");
+  const restore = await mongoose.createConnection(target).asPromise();
+  try {
+    assert.ok(await restore.db.collection("staffs").countDocuments());
+    assert.equal(await restore.db.collection("sessions").countDocuments(), 0);
+    const restored = await restore.db.collection("sales").findOne();
+    assert.equal(restored.totalMinor, 900);
+    assert.equal(restored.refunds[0].amountMinor, 300);
+  } finally {
+    await restore.close();
+    await unlink(file);
+    await rmdir(dir);
+  }
+});

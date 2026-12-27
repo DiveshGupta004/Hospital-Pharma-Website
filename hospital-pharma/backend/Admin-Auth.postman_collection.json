@@ -1,0 +1,293 @@
+{
+  "info": {
+    "name": "Hospital Pharma | Admin signup and login",
+    "description": "Local development only. Set adminEmail and adminPassword as private local values. For a new database, also set setupKey to the X-Setup-Key from npm run dev. Send the first request once. If an admin exists, start with request 4. Each sign-in saves a local token for the profile and logout requests. Clear your private values after testing.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5000/api/auth",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "setupKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Register first admin and sign in (once)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Setup-Key",
+            "value": "{{setupKey}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/register-admin",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "register-admin"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{emailJson}}\",\n  \"password\": \"{{passwordJson}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const email = pm.variables.get(\"adminEmail\");",
+              "const password = pm.variables.get(\"adminPassword\");",
+              "if (!email || !password) throw new Error(\"Set adminEmail and adminPassword as local collection variables.\");",
+              "if (!pm.variables.get(\"setupKey\")) throw new Error(\"Set setupKey to the key from npm run dev.\");",
+              "pm.variables.set(\"emailJson\", JSON.stringify(email).slice(1, -1));",
+              "pm.variables.set(\"passwordJson\", JSON.stringify(password).slice(1, -1));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Admin signed in\", () => pm.expect(data.staff.role).to.eql(\"admin\"));",
+              "  pm.test(\"Session issued\", () => pm.expect(data.token).to.match(/^[a-f0-9]{64}$/));",
+              "  pm.collectionVariables.set(\"token\", data.token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Check the new admin profile",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "me"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Admin profile\", () => pm.expect(pm.response.json().role).to.eql(\"admin\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Sign out",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/logout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "logout"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "if (pm.response.code === 204) pm.collectionVariables.set(\"token\", \"\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Log in as an existing admin",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{emailJson}}\",\n  \"password\": \"{{passwordJson}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const email = pm.variables.get(\"adminEmail\");",
+              "const password = pm.variables.get(\"adminPassword\");",
+              "if (!email || !password) throw new Error(\"Set adminEmail and adminPassword as local collection variables.\");",
+              "pm.variables.set(\"emailJson\", JSON.stringify(email).slice(1, -1));",
+              "pm.variables.set(\"passwordJson\", JSON.stringify(password).slice(1, -1));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "if (pm.response.code === 200) {",
+              "  const data = pm.response.json();",
+              "  pm.test(\"Admin signed in\", () => pm.expect(data.staff.role).to.eql(\"admin\"));",
+              "  pm.test(\"Session issued\", () => pm.expect(data.token).to.match(/^[a-f0-9]{64}$/));",
+              "  pm.collectionVariables.set(\"token\", data.token);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Check the signed-in admin profile",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "me"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Admin profile\", () => pm.expect(pm.response.json().role).to.eql(\"admin\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Sign out",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/logout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "logout"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "if (pm.response.code === 204) pm.collectionVariables.set(\"token\", \"\");"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+import { Router } from "express";
+import { requireStaff, requireAdmin } from "../middleware/auth.js";
+import * as c from "../controllers/medicines.js";
+const router = Router();
+router.get("/", c.listMedicines);
+router.get("/categories", c.categories);
+router.get("/:id", c.one);
+router.post("/", requireStaff, c.createMedicine);
+router.put("/:id", requireStaff, c.update);
+router.delete("/:id", requireStaff, requireAdmin, c.update);
+export default router;
