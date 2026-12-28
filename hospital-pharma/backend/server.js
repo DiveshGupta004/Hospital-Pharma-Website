@@ -55,6 +55,7 @@ try {
   if (demo) {
     const { MongoMemoryReplSet } = await import("mongodb-memory-server-core");
     temporaryDatabase = await MongoMemoryReplSet.create({
+      instanceOpts: [{ launchTimeout: 90000 }],
       replSet: { count: 1 },
     });
     await connectDB(temporaryDatabase.getUri("demo"));

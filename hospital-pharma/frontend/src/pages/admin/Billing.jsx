@@ -1,3 +1,5 @@
+import Estimate from "../../pharmaPlus/Estimate"
+import BatchTools from "../../pharmaPlus/BatchTools"
 import { useState } from "react";
 import { ShoppingCart, Plus, Trash2 } from "lucide-react";
 import Heading from "../../components/admin/Heading";
@@ -66,7 +68,12 @@ export default function Billing() {
         </div>
       </div>
     );
-  return (
+  return (<>
+    <BatchTools onAdd={b=>change(b,cart[b._id]??1)}/>
+    {chosen.length>0 && <Estimate rows={chosen.map(b=>({
+      id:b._id,name:data.drug(b.medicine)+" "+b.batchNumber,price:price(b),qty:cart[b._id]
+    }))}/>}
+    {
     <>
       <Heading
         title="Billing"
@@ -172,6 +179,6 @@ export default function Billing() {
           </small>
         </div>
       </div>
-    </>
-  );
+    </>}
+  </>);
 }

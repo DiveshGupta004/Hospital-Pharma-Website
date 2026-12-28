@@ -1,3 +1,4 @@
+import { remember } from "../middleware/cookies.js";
 import bcrypt from "bcryptjs";
 import { timingSafeEqual } from "node:crypto";
 import Staff from "../models/Staff.js";
@@ -10,25 +11,22 @@ const fallbackHash = await bcrypt.hash("unused-placeholder", 12);
 async function signIn(res, user, status) {
   res.locals.actor = user._id;
   const session = await Session.issue(user._id, user.sessionVersion);
+  remember(res, "staffSession", session.token);
   res.status(status).json({ ...session, staff: user.profile() });
 }
 
 export async function registerAdmin(req, res) {
   const setup = req.app.locals.adminSetup;
   if (!setup) {
-    return res
-      .status(403)
-      .json({
-        error:
-          "Admin setup is closed. Check the server terminal or use /api/auth/login.",
-      });
+    return res.status(403).json({
+      error:
+        "Admin setup is closed. Check the server terminal or use /api/auth/login.",
+    });
   }
   if (setup.expiresAt <= Date.now()) {
-    return res
-      .status(403)
-      .json({
-        error: "Setup key expired. Restart local admin setup for a new key.",
-      });
+    return res.status(403).json({
+      error: "Setup key expired. Restart local admin setup for a new key.",
+    });
   }
   const provided = Buffer.from(req.get("X-Setup-Key") || "");
   const expected = Buffer.from(setup.key);
@@ -78,5 +76,6 @@ export async function createPharmacist(req, res) {
 
 export async function logout(req, res) {
   await req.session.deleteOne();
+  remember(res, "staffSession", "");
   res.sendStatus(204);
 }

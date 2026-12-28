@@ -13,7 +13,10 @@ import Batch from "../models/Batch.js";
 import { day } from "../controllers/reports.js";
 let db, server, token;
 before(async () => {
-  db = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
+  db = await MongoMemoryReplSet.create({
+    instanceOpts: [{ launchTimeout: 90000 }],
+    replSet: { count: 1 },
+  });
   await connectDB(db.getUri("workflow"));
   server = createApp().listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -59,6 +62,20 @@ test("roles, revocation, reset code replay prevention and password changes", asy
   const first = await login(password);
   const path = "staff/" + staff.id;
   await call("GET", "dashboard", undefined, 403, first);
+  await call("PATCH", path, {
+    canStock: false,
+    canReview: false,
+    canBill: false,
+  });
+  for (const route of [
+    "sales",
+    "medicines",
+    "inventory/batches",
+    "inventory/purchases",
+  ])
+    await call("POST", route, {}, 403, first);
+  await call("GET", "care/queue", undefined, 403, first);
+  await call("GET", "work/orders", undefined, 403, first);
   await call("PATCH", path, { name: "Demo staff", active: false });
   await call("GET", "auth/me", undefined, 401, first);
   await call("PATCH", path, { active: true });
@@ -224,4 +241,137 @@ test("backup restores to a separate empty database without login sessions", asyn
     await unlink(file);
     await rmdir(dir);
   }
+});
+
+test("patient boundaries, receipts, shifts, tax, settlement and proportional refunds", async () => {
+  const sharp = (await import("sharp")).default;
+  const url = "http://127.0.0.1:" + server.address().port + "/api/care/";
+  async function register(name) {
+    const r = await fetch(url + "register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name,
+        email: name + "@example.test",
+        password: randomBytes(14).toString("hex"),
+      }),
+    });
+    assert.equal(r.status, 200);
+    return {
+      cookie: r.headers.get("set-cookie").split(";")[0],
+      id: (await r.json()).id,
+    };
+  }
+  const a = await register("alex"),
+    b = await register("anna");
+  const get = (who, path, opts = {}) =>
+    fetch(url + path, {
+      ...opts,
+      headers: {
+        Authorization: "Bearer cookie",
+        Cookie: who.cookie,
+        ...opts.headers,
+      },
+    });
+  const img = await sharp({
+    create: { width: 4, height: 4, channels: 3, background: "red" },
+  })
+    .png()
+    .toBuffer();
+  const rx = await get(a, "prescriptions", {
+    method: "POST",
+    headers: { "Content-Type": "image/png" },
+    body: img,
+  });
+  assert.equal(rx.status, 201);
+  const { id } = await rx.json();
+  assert.equal((await get(b, "prescriptions/" + id)).status, 404);
+  assert.equal((await get(a, "prescriptions/" + id)).status, 200);
+  await call("PATCH", "care/queue/" + id, { status: "Approved" });
+  await call("POST", "work/shifts", { start: true });
+  await call("POST", "work/shifts", { start: true }, 409);
+  await call("POST", "work/shifts", { start: false });
+  const supplier = (await call("POST", "suppliers", { name: "Depot" }, 201))
+    ._id;
+  const medicine = (
+    await call(
+      "POST",
+      "medicines",
+      {
+        name: "Demo",
+        strength: "10 mg",
+        form: "Tablet",
+        manufacturer: "Labs",
+        priceMinor: 101,
+      },
+      201,
+    )
+  )._id;
+  const order = await call(
+    "POST",
+    "work/orders",
+    { supplier, medicine, quantity: 10, costMinor: 40, reference: "Q1" },
+    201,
+  );
+  const path = "work/orders/" + order._id;
+  const receipt = { batchNumber: "QX", expiryDate: day(15) };
+  await call("POST", path + "/receive", receipt);
+  await call("POST", path + "/receive", receipt, 404);
+  await call("POST", path + "/pay", { amount: 400, reference: "PX" });
+  await call("POST", path + "/pay", { amount: 1, reference: "PY" }, 409);
+  const batch = await Batch.findOne({ batchNumber: "QX" });
+  const bill = {
+    reference: "QX",
+    items: [{ batchId: batch.id, quantity: 3, gstBps: 500 }],
+    patient: a.id,
+    discountBps: 1000,
+    inclusive: false,
+  };
+  await call("POST", "sales", { ...bill, expectedMinor: 100 }, 409);
+  assert.equal((await Batch.findById(batch.id)).quantity, 10);
+  const sale = await call("POST", "sales", bill, 201);
+  assert.equal(sale.totalMinor, 287);
+  assert.equal((await get(a, "invoice/" + sale._id)).status, 200);
+  assert.equal((await get(b, "invoice/" + sale._id)).status, 404);
+  assert.equal(
+    (await get(b, "refill/" + sale._id, { method: "POST" })).status,
+    404,
+  );
+  assert.equal(
+    (await get(a, "refill/" + sale._id, { method: "POST" })).status,
+    201,
+  );
+  const route = "sales/" + sale._id;
+  await call("POST", route + "/payments", {
+    method: "Cash",
+    reference: "cash1",
+  });
+  await call(
+    "POST",
+    route + "/payments",
+    { method: "Cash", reference: "cash2" },
+    409,
+  );
+  for (let i = 0; i < 3; i++)
+    await call("POST", route + "/returns", {
+      quantity: 1,
+      batchId: batch.id,
+      reason: "damaged",
+      reference: "R" + i,
+    });
+  const result = await call("POST", route + "/payments", {
+    method: "Cash",
+    reference: "cash3",
+  });
+  assert.equal(result.payments[1].amountMinor, -287);
+  await call("POST", "care/recovery", { email: "alex@example.test" }, 202);
+  const recovery = (await call("GET", "care/queue")).find(
+    (r) => r.kind === "Account recovery",
+  );
+  const { code } = await call("POST", "care/recovery/" + recovery._id, {});
+  const reset = { token: code, password: randomBytes(16).toString("hex") };
+  await call("POST", "care/reset", reset);
+  await call("POST", "care/reset", reset, 400);
+  assert.equal((await get(a, "me")).status, 401);
+  assert.equal((await Batch.findById(batch.id)).quantity, 7);
 });

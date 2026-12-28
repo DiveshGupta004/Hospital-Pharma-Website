@@ -8,11 +8,12 @@ import {
 } from "../controllers/inventory.js";
 
 const router = Router();
+import { permission } from "../middleware/auth.js";
 router.use(requireStaff);
 router.get("/purchases", purchases);
-router.post("/purchases", addBatch);
+router.post("/purchases", permission("canStock"), addBatch);
 router.get("/batches", listBatches);
-router.post("/batches", addBatch);
-router.patch("/batches/:id/stock", adjustStock);
+router.post("/batches", permission("canStock"), addBatch);
+router.patch("/batches/:id/stock", permission("canStock"), adjustStock);
 
 export default router;

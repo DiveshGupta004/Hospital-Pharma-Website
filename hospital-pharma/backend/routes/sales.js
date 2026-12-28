@@ -1,3 +1,6 @@
+import { Patient } from "../models/Care.js";
+import { quote, balance, portion } from "../models/Pricing.js";
+import { permission } from "../middleware/auth.js";
 import { Router } from "express";
 import mongoose from "mongoose";
 import PDFDocument from "pdfkit";
@@ -22,9 +25,23 @@ const currency = () =>
     .regex(/^[A-Z]{3}$/)
     .parse(process.env.CURRENCY || "USD");
 router.get("/", (req, res) => list(req, res, Sale.find()));
-router.post("/", async (req, res) => {
+const rate = z.int().min(0).max(10000).default(0);
+const method = z.enum(["Cash", "UPI", "Card"]);
+router.post("/", permission("canBill"), async (req, res) => {
   const data = z
-    .strictObject({ reference, items: z.array(item).min(1).max(20) })
+    .strictObject({
+      reference,
+      patient: objectId.optional(),
+      discountBps: rate,
+      inclusive: z.boolean().default(true),
+      paidBy: method.optional(),
+      expectedMinor: z.int().nonnegative().optional(),
+      expectedCurrency: z.string().optional(),
+      items: z
+        .array(item.extend({ gstBps: rate }))
+        .min(1)
+        .max(20),
+    })
     .parse(req.body);
   if (new Set(data.items.map((x) => x.batchId)).size !== data.items.length)
     fail(400, "Combine duplicate batches.");
@@ -33,14 +50,21 @@ router.post("/", async (req, res) => {
     if (await Sale.exists({ reference: data.reference }).session(session))
       fail(409, "Sale reference already used.");
     const site = await Website.findById("public").session(session);
+    if (data.patient)
+      found(await Patient.exists({ _id: data.patient }).session(session));
     const sale = new Sale({
+      patient: data.patient,
+      discountBps: data.discountBps,
+      inclusive: data.inclusive,
+      address: site?.address,
+      phone: site?.phone,
       actor,
       reference: data.reference,
       totalMinor: 0,
       currency: currency(),
       hospital: site?.hospital || "Hospital Pharmacy",
     });
-    for (const { batchId, quantity } of data.items) {
+    for (const { batchId, quantity, gstBps } of data.items) {
       const batch = await Batch.findOneAndUpdate(
         {
           _id: batchId,
@@ -61,22 +85,48 @@ router.post("/", async (req, res) => {
           },
         },
         { session },
-      ).select("medicine batchNumber");
+      ).select("medicine batchNumber costMinor");
       if (!batch) fail(409, "Missing, expired or insufficient stock.");
       const med = await Medicine.findOne({
         _id: batch.medicine,
         archived: { $ne: true },
       }).session(session);
       if (!med?.priceMinor) fail(409, "Medicine must be active and priced.");
+      const [discountMinor, , taxMinor, lineMinor] = quote(
+        med.priceMinor,
+        quantity,
+        data.discountBps,
+        gstBps,
+        data.inclusive,
+      );
       sale.items.push({
+        discountMinor,
+        taxMinor,
+        lineMinor,
+        gstBps,
+        costMinor: batch.costMinor,
         batch: batchId,
         batchNumber: batch.batchNumber,
         name: [med.name, med.strength, med.form].join(" "),
         quantity,
         priceMinor: med.priceMinor,
       });
-      sale.totalMinor += quantity * med.priceMinor;
+      sale.totalMinor += lineMinor;
     }
+    if (
+      (data.expectedMinor !== undefined &&
+        data.expectedMinor !== sale.totalMinor) ||
+      (data.expectedCurrency && data.expectedCurrency !== sale.currency)
+    )
+      fail(409, "Prices or currency changed. Refresh and review the sale.");
+    if (data.paidBy && sale.totalMinor)
+      sale.payments.push({
+        actor,
+        method: data.paidBy,
+        amountMinor: sale.totalMinor,
+        at: new Date(),
+        reference: data.reference,
+      });
     await sale.save({ session });
     return sale;
   });
@@ -92,12 +142,16 @@ router.post("/:id/returns", requireAdmin, async (req, res) => {
   const id = objectId.parse(req.params.id);
   const sale = found(await Sale.findById(id));
   const line = found(sale.items.find((x) => String(x.batch) === batchId));
+  if (quantity + line.returned > line.quantity) fail(409, "Excessive return.");
+  const value = line.lineMinor ?? line.priceMinor * line.quantity;
   const refund = {
     reference: ref,
     batch: batchId,
     actor: req.staff._id,
     quantity,
-    amountMinor: quantity * line.priceMinor,
+    amountMinor:
+      portion(value, line.returned + quantity, line.quantity) -
+      portion(value, line.returned, line.quantity),
     reason,
     at: new Date(),
   };
@@ -109,7 +163,7 @@ router.post("/:id/returns", requireAdmin, async (req, res) => {
       items: {
         $elemMatch: {
           batch: batchId,
-          returned: { $lte: line.quantity - quantity },
+          returned: line.returned,
         },
       },
     },
@@ -117,6 +171,47 @@ router.post("/:id/returns", requireAdmin, async (req, res) => {
     { returnDocument: "after" },
   );
   if (!updated) fail(409, "Duplicate return or excessive quantity.");
+  res.json(updated);
+});
+router.post("/:id/payments", permission("canBill"), async (req, res) => {
+  const data = z.strictObject({ reference, method }).parse(req.body);
+  const sale = found(await Sale.findById(objectId.parse(req.params.id)));
+  const amountMinor = balance(sale);
+  if (!amountMinor || sale.payments.some((x) => x.reference === data.reference))
+    fail(409, "Already settled or duplicate payment.");
+  const updated = await Sale.findOneAndUpdate(
+    {
+      _id: sale._id,
+      $expr: {
+        $and: [
+          {
+            $eq: [
+              { $size: { $ifNull: ["$payments", []] } },
+              sale.payments.length,
+            ],
+          },
+          {
+            $eq: [
+              { $size: { $ifNull: ["$refunds", []] } },
+              sale.refunds.length,
+            ],
+          },
+        ],
+      },
+    },
+    {
+      $push: {
+        payments: {
+          ...data,
+          actor: req.staff._id,
+          amountMinor,
+          at: new Date(),
+        },
+      },
+    },
+    { returnDocument: "after" },
+  );
+  if (!updated) fail(409, "Payment changed. Refresh.");
   res.json(updated);
 });
 router.get("/revenue", requireAdmin, async (req, res) => {
@@ -164,11 +259,25 @@ router.get("/:id", async (req, res) =>
 );
 router.get("/:id/invoice", async (req, res) => {
   const sale = found(await Sale.findById(objectId.parse(req.params.id)));
+  invoice(sale, res);
+});
+export function invoice(sale, res) {
   const doc = new PDFDocument({ size: "A4", margin: 48 });
   const money = (n) => sale.currency + " " + (n / 100).toFixed(2);
   res.type("application/pdf").attachment("invoice-" + sale.id + ".pdf");
   doc.pipe(res);
+  doc
+    .rect(48, 48, 34, 34)
+    .fill("#2157cc")
+    .rect(62, 54, 6, 22)
+    .fill("white")
+    .rect(54, 62, 22, 6)
+    .fill("white");
+  doc.text("", 48, 92);
   doc.fillColor("#075d60").fontSize(20).text(sale.hospital);
+  doc
+    .fontSize(10)
+    .text([sale.address, sale.phone].filter(Boolean).join("  |  "));
   doc
     .moveDown()
     .fontSize(15)
@@ -193,6 +302,16 @@ router.get("/:id/invoice", async (req, res) => {
           " = " +
           money(line.quantity * line.priceMinor),
       )
+      .text(
+        "Discount " +
+          money(line.discountMinor || 0) +
+          "    GST " +
+          (line.gstBps || 0) / 100 +
+          "% " +
+          money(line.taxMinor || 0) +
+          "    Line total " +
+          money(line.lineMinor ?? line.quantity * line.priceMinor),
+      )
       .moveDown();
   }
   if (doc.y > 680) doc.addPage();
@@ -206,6 +325,21 @@ router.get("/:id/invoice", async (req, res) => {
     .font("Helvetica-Bold")
     .fontSize(15)
     .text("Net   " + money(sale.totalMinor - refunded), { align: "right" });
+  doc
+    .fontSize(10)
+    .text(
+      sale.inclusive === false
+        ? "GST added after discount"
+        : "GST included where applicable",
+    );
+  for (const p of sale.payments)
+    doc.text(
+      p.at.toISOString() + "   " + p.method + "   " + money(p.amountMinor),
+    );
+  doc.text(
+    (balance(sale) < 0 ? "Refund owed  " : "Balance due  ") +
+      money(Math.abs(balance(sale))),
+  );
   doc.end();
-});
+}
 export default router;

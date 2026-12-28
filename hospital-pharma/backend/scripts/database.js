@@ -24,6 +24,10 @@ async function* records() {
         delete doc.resetUntil;
         delete doc.resetRequestedAt;
       }
+      delete doc.resetHash;
+      delete doc.resetUntil;
+      delete doc.sessionHash;
+      delete doc.until;
       yield EJSON.stringify({ name, doc }, { relaxed: false }) + "\n";
     }
   }

@@ -123,11 +123,9 @@ export async function adjustStock(req, res) {
   if (!(await Batch.exists({ _id: id }))) {
     return res.status(404).json({ error: "Batch not found." });
   }
-  res
-    .status(409)
-    .json({
-      error: "Batch expired or quantity would be outside the allowed range.",
-    });
+  res.status(409).json({
+    error: "Batch expired or quantity would be outside the allowed range.",
+  });
 }
 
 export function purchases(req, res) {

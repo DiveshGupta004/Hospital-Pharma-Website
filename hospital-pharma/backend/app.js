@@ -1,3 +1,5 @@
+import work from "./routes/work.js";
+import care from "./routes/care.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -32,6 +34,8 @@ export function createApp(clientOrigin = "http://localhost:5173") {
   });
 
   app.use("/api", audit);
+  app.use("/api/work", work);
+  app.use("/api/care", care);
   app.use("/api/auth", auth);
   app.use("/api/sales", sales);
   app.use("/api", management);

@@ -3,6 +3,9 @@ import { ZodError } from "zod";
 export function handleError(error, req, res, next) {
   if (res.headersSent) return next(error);
   if (error instanceof ZodError) {
+    if (process.env.NODE_ENV !== "production" && req.route?.path) {
+      res.set("X-Pharmacy-Route", req.baseUrl + req.route.path);
+    }
     return res.status(400).json({
       error: "Invalid input.",
       issues: error.issues.map((issue) => ({

@@ -1,3 +1,7 @@
+import Tools from "../pharmaPlus/Tools"
+import Insights from "../pharmaPlus/Insights"
+import BatchTools from "../pharmaPlus/BatchTools"
+import "../pharmaPlus/theme.css"
 import { useEffect, useState } from "react";
 import Sidebar, { links } from "../components/admin/Sidebar";
 import Topbar from "../components/admin/Topbar";
@@ -129,7 +133,12 @@ export default function AdminLayout({ section, site, setSite, alerts }) {
                 {error} <button onClick={refresh}>Retry</button>
               </div>
             ) : data?.page === page ? (
-              <View key={page + String(alerts)} alerts={alerts} />
+              <>
+  <Tools />
+  {page==="reports" && admin && <Insights />}
+  {page==="inventory" && <BatchTools />}
+  <View key={page + String(alerts)} alerts={alerts} />
+</>
             ) : (
               <p role="status">Loading {title}…</p>
             )}

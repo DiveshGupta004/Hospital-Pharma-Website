@@ -19,7 +19,7 @@ const second = { ...first, email: "second@example.test" };
 let db, server, baseURL;
 
 before(async () => {
-  db = await MongoMemoryServer.create();
+  db = await MongoMemoryServer.create({ instance: { launchTimeout: 90000 } });
   await connectDB(db.getUri("admin_setup_test"));
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");

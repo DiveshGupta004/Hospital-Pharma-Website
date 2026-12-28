@@ -4,6 +4,9 @@ import bcrypt from "bcryptjs";
 const staffSchema = new mongoose.Schema(
   {
     name: String,
+    canBill: { type: Boolean, default: true },
+    canStock: { type: Boolean, default: true },
+    canReview: { type: Boolean, default: true },
     active: { type: Boolean, default: true },
     resetRequestedAt: Date,
     resetHash: { type: String, select: false },

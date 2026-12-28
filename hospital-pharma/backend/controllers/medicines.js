@@ -1,3 +1,4 @@
+import Batch from "../models/Batch.js";
 import { z } from "zod";
 import Medicine from "../models/Medicine.js";
 import { found, imageUrl, money, nonempty } from "../models/Operations.js";
@@ -52,14 +53,22 @@ export async function listMedicines(req, res) {
   res.json({ items, page, limit });
 }
 export async function one(req, res) {
-  res.json(
-    found(
+  const available = Boolean(
+    await Batch.exists({
+      medicine: objectId.parse(req.params.id),
+      quantity: { $gt: 0 },
+      expiryDate: { $gte: new Date().toISOString().slice(0, 10) },
+    }),
+  );
+  res.json({
+    ...found(
       await Medicine.findOne({
         ...active,
         _id: objectId.parse(req.params.id),
       }).select(fields),
-    ),
-  );
+    ).toObject(),
+    available,
+  });
 }
 export async function update(req, res) {
   const patch =

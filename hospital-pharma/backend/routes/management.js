@@ -26,14 +26,22 @@ const secure = rateLimit({ windowMs: 900000, limit: 12 });
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const password = credentials.shape.password;
 const clearReset = { resetHash: 1, resetUntil: 1, resetRequestedAt: 1 };
-const safe = "name email role active resetRequestedAt createdAt";
+const safe =
+  "canBill canStock canReview name email role active resetRequestedAt createdAt";
 
 r.get("/staff", ...admin, (req, res) =>
   list(req, res, Staff.find().select(safe)),
 );
 r.patch("/staff/:id", ...admin, async (req, res) => {
   const fields = nonempty(
-    z.strictObject({ name: text(100), email, active: z.boolean() }),
+    z.strictObject({
+      name: text(100),
+      email,
+      active: z.boolean(),
+      canBill: z.boolean(),
+      canStock: z.boolean(),
+      canReview: z.boolean(),
+    }),
   ).parse(req.body);
   const changes = { $set: fields };
   if (fields.active === false || fields.email) {
@@ -152,6 +160,9 @@ const content = z.strictObject({
   hospital: text(120),
   ...contact,
   hours: text(500),
+  gallery: z.array(imageUrl).max(12),
+  testimonials: z.array(text(400)).max(12),
+  emergency: text(40).regex(/^[+0-9 ()-]+$/),
   services: z.array(text(200)).max(100),
   profiles: z
     .array(

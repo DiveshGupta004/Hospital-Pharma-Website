@@ -38,7 +38,9 @@ async function request(method, path, body, token) {
 }
 
 before(async () => {
-  mongo = await MongoMemoryServer.create();
+  mongo = await MongoMemoryServer.create({
+    instance: { launchTimeout: 90000 },
+  });
   await connectDB(mongo.getUri("backend_test"));
   server = createApp().listen(0, "127.0.0.1");
   await once(server, "listening");
