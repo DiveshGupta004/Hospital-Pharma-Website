@@ -213,6 +213,67 @@ r.get("/queue/:id", ...staff, async (req, res) =>
       ).image,
     ),
 );
+r.post("/queue/:id/ready", ...staff, async (req, res) => {
+  const { lines } = z
+    .strictObject({
+      lines: z
+        .array(
+          z.strictObject({
+            medicine: objectId,
+            quantity: z.int().min(1).max(1000000),
+          }),
+        )
+        .min(1)
+        .max(20),
+    })
+    .parse(req.body);
+  if (
+    (await Medicine.countDocuments({
+      _id: { $in: lines.map((i) => i.medicine) },
+      archived: { $ne: true },
+      priceMinor: { $gt: 0 },
+    })) !== lines.length
+  )
+    fail(400, "Choose distinct active priced medicines.");
+  res.json(
+    found(
+      await Request.findOneAndUpdate(
+        {
+          _id: id(req),
+          kind: { $in: ["Refill", "Prescription"] },
+          status: "Approved",
+        },
+        { status: "Ready for pickup", readyAt: new Date(), lines },
+        { returnDocument: "after" },
+      ),
+    ),
+  );
+});
+function cancel(patient) {
+  return async (req, res) => {
+    const { reason } = z.strictObject({ reason: text(180) }).parse(req.body);
+    const filter = {
+      _id: id(req),
+      kind: { $in: ["Prescription", "Refill"] },
+      status: { $in: ["Pending", "Approved", "Ready for pickup"] },
+    };
+    if (patient) filter.patient = req.patient.id;
+    const request = await Request.findOneAndUpdate(
+      filter,
+      {
+        status: "Cancelled",
+        reason,
+        cancelledAt: new Date(),
+        cancelledById: patient ? req.patient.id : req.staff.id,
+        cancelledBy: patient ? "Patient" : "Pharmacy",
+      },
+      { returnDocument: "after" },
+    );
+    if (!request) fail(409, "Request unavailable or already closed.");
+    res.json({ ok: true });
+  };
+}
+r.post("/queue/:id/cancel", ...staff, cancel(false));
 r.patch("/queue/:id", ...staff, async (req, res) => {
   const { status, reason } = z
     .strictObject({
@@ -228,7 +289,7 @@ r.patch("/queue/:id", ...staff, async (req, res) => {
     found(
       await Request.findOneAndUpdate(
         { _id: id(req), kind: { $ne: "Account recovery" }, status: "Pending" },
-        { status, reason, reviewer: req.staff.id },
+        { status, reason, reviewedAt: new Date(), reviewer: req.staff.id },
         { returnDocument: "after" },
       ),
     ),
@@ -246,6 +307,7 @@ r.use(async (req, res, next) => {
   req.patient = patient;
   next();
 });
+r.post("/requests/:id/cancel", cancel(true));
 picture("/avatar", (req) => "patient-" + req.patient.id, []);
 r.patch("/reminders/:id", async (req, res) => {
   const { date } = z
@@ -263,10 +325,12 @@ r.get("/me", async (req, res) => {
   const patient = req.patient.id;
   res.json({
     profile: profile(req.patient),
-    requests: await Request.find({ patient }).sort({ _id: -1 }),
+    requests: await Request.find({ patient })
+      .select("-cancelledById")
+      .sort({ _id: -1 }),
     sales: await Sale.find({ patient })
       .select(
-        "reference reminderDate createdAt items.name items.quantity items.returned totalMinor currency refunds.amountMinor",
+        "reference invoiceNumber reminderDate createdAt payments.amountMinor items.name items.quantity items.returned totalMinor currency refunds.amountMinor",
       )
       .sort({ _id: -1 }),
   });
@@ -322,7 +386,13 @@ r.post("/refill/:id", limit, async (req, res) => {
     await Sale.findOne({ _id: id(req), patient: req.patient.id }),
   );
   const patient = req.patient.id;
-  if (await Request.exists({ patient, sale: sale.id, status: "Pending" }))
+  if (
+    await Request.exists({
+      patient,
+      sale: sale.id,
+      status: { $in: ["Pending", "Approved", "Ready for pickup"] },
+    })
+  )
     fail(409, "This refill is awaiting review.");
   const request = await Request.create({
     patient,

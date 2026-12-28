@@ -1,14 +1,16 @@
+import { t } from "../services/language";
 import Services from "../components/Services";
 import Page from "../components/Page";
 import ContactInfo from "../components/ContactInfo";
 
 export default function About({ site }) {
   return (
-    <Page title={"About " + (site.hospital || "Carewell")}>
+    <Page title={t("About ", "परिचय · ") + (site.hospital || "Carewell")}>
       <p>
-        Our hospital pharmacy connects patients and caregivers with medicine
-        information and pharmacy support. Browse our catalog before your visit
-        or ask the team a general question.
+        {t(
+          "Our hospital pharmacy connects patients and caregivers with medicine information and pharmacy support. Browse our catalog before your visit or ask the team a general question.",
+          "यहाँ रोगियों और देखभाल करने वालों को दवाओं की जानकारी और सहायता मिलती है। आने से पहले दवा सूची देखें या हमारी टीम से पूछें।",
+        )}
       </p>
       <ContactInfo site={site} />
       {site.profiles?.map((p, i) => (

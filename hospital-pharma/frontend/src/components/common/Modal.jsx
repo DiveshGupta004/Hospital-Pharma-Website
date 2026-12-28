@@ -1,7 +1,11 @@
+import SearchSelect from "../common/SearchSelect.jsx";
+import { ui } from "../../services/labels";
+import { useState as useVisibility } from "react";
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { currency } from "../../services/portal";
 export default function Modal({ config, close }) {
+  const [visible, reveal] = useVisibility(false);
   const {
     title,
     fields = [],
@@ -27,6 +31,10 @@ export default function Modal({ config, close }) {
     for (const [key, , type] of fields) {
       const raw = form.get(key);
       const value = type === "password" ? raw : raw.trim();
+      if (!value && e.currentTarget.elements.namedItem(key)?.required) {
+        setError("Complete all required fields.");
+        return;
+      }
       if (value !== "")
         payload[key] =
           type === "number"
@@ -52,15 +60,15 @@ export default function Modal({ config, close }) {
         e.preventDefault();
         if (!busy) close();
       }}
-      aria-label={title}
+      aria-label={ui(title)}
     >
       <div className="row">
-        <h2>{title}</h2>
-        <button disabled={busy} onClick={close} aria-label="Close">
+        <h2>{ui(title)}</h2>
+        <button disabled={busy} onClick={close} aria-label={ui("Close")}>
           <X />
         </button>
       </div>
-      {body && <div className="note">{body}</div>}
+      {body && <div className="note">{ui(body)}</div>}
       {submit && (
         <form onSubmit={save}>
           <div className="fields">
@@ -75,25 +83,36 @@ export default function Modal({ config, close }) {
                       : (initial[name] ?? ""),
                   ...extra,
                 };
+                const Choice =
+                  Array.isArray(type) &&
+                  (type.length > 10 || name.startsWith("medicine"))
+                    ? SearchSelect
+                    : "select";
                 return (
                   <label key={name}>
-                    {label}
-                    {type === "money" ? " (" + currency + ")" : ""}
-                    {optional ? " · optional" : ""}
+                    {ui(label)}
+                    {ui(type === "money" ? " (" + currency + ")" : "")}
+                    {ui(optional ? " · optional" : "")}
                     {Array.isArray(type) ? (
-                      <select {...props}>
-                        <option value="">Select…</option>
+                      <Choice {...props}>
+                        <option value="">{ui("Select…")}</option>
                         {type.map(([k, v]) => (
                           <option key={k} value={k}>
-                            {v}
+                            {name === "method" ? ui(v) : v}
                           </option>
                         ))}
-                      </select>
+                      </Choice>
                     ) : type === "textarea" ? (
                       <textarea rows="3" {...props} />
                     ) : (
                       <input
-                        type={type === "money" ? "number" : type}
+                        type={
+                          type === "money"
+                            ? "number"
+                            : visible && type === "password"
+                              ? "text"
+                              : type
+                        }
                         step={type === "money" ? "0.01" : undefined}
                         min={type === "money" ? 0 : undefined}
                         minLength={type === "password" ? 12 : undefined}
@@ -105,13 +124,23 @@ export default function Modal({ config, close }) {
               },
             )}
           </div>
-          {error && <div role="alert">{error}</div>}
+          {fields.some((f) => f[2] === "password") && (
+            <button
+              type="button"
+              className="link"
+              aria-pressed={visible}
+              onClick={() => reveal(!visible)}
+            >
+              {ui(visible ? "Hide" : "Show")} {ui("password")}{" "}
+            </button>
+          )}
+          {error && <div role="alert">{ui(error)}</div>}
           <div className="actions">
             <button type="button" disabled={busy} onClick={close}>
-              Cancel
+              {ui("Cancel")}{" "}
             </button>
             <button className={danger ? "danger" : "primary"} disabled={busy}>
-              {busy ? "Saving…" : action}
+              {ui(busy ? "Saving…" : action)}
             </button>
           </div>
         </form>

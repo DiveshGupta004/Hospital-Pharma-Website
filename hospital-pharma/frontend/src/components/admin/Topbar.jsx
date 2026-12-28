@@ -1,3 +1,7 @@
+import { switchLanguage, hindi } from "../../services/language";
+import { ui } from "../../services/labels";
+import Workspace from "./Workspace";
+import { Search } from "lucide-react";
 import { useState } from "react";
 import { PanelLeft, RefreshCw, ChevronDown } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
@@ -22,29 +26,51 @@ export default function Topbar({ toggle, title }) {
   }
   return (
     <div className="top">
-      <button aria-label="Toggle sidebar" onClick={toggle}>
+      <button aria-label={ui("Toggle sidebar")} onClick={toggle}>
         <PanelLeft />
       </button>
-      <b>{title}</b>
+      <b>{ui(title)}</b>
       <button
         style={{ marginLeft: "auto" }}
-        aria-label="Refresh"
-        onClick={refresh}
+        aria-label={ui("Search workspace")}
+        onClick={() =>
+          open({
+            title: "Search",
+            body: <Workspace close={() => open(null)} />,
+          })
+        }
       >
+        <Search />
+      </button>
+      <button aria-label={ui("Refresh")} onClick={refresh}>
         <RefreshCw />
       </button>
       <button className="user" onClick={() => set(!show)} aria-expanded={show}>
         <strong>{session.staff.email[0].toUpperCase()}</strong>
         <span>
           {session.staff.name || session.staff.email}
-          <small>{admin ? "Administrator" : "Pharmacist"}</small>
+          <small>{ui(admin ? "Administrator" : "Pharmacist")}</small>
         </span>
         <ChevronDown />
       </button>
       {show && (
         <div className="profile">
-          <button onClick={password}>Change password</button>
-          <button onClick={logout}>Sign out</button>
+          <button onClick={switchLanguage}>
+            {hindi ? "English" : "हिन्दी"}
+          </button>
+          <button
+            onClick={() => {
+              set(false);
+              open({
+                title: "My account",
+                body: <Workspace owner={session.staff.id} />,
+              });
+            }}
+          >
+            {ui("My account")}{" "}
+          </button>
+          <button onClick={password}>{ui("Change password")}</button>
+          <button onClick={logout}>{ui("Sign out")}</button>
         </div>
       )}
     </div>

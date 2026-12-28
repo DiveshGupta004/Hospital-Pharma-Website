@@ -24,7 +24,7 @@ async function inventory(days) {
     upcoming = [];
   const now = day(),
     end = day(days);
-  const batches = Batch.find({ quantity: { $gt: 0 } })
+  const batches = Batch.find({ recalled: { $ne: true }, quantity: { $gt: 0 } })
     .select("medicine batchNumber expiryDate quantity costMinor")
     .sort({ expiryDate: 1 })
     .cursor();

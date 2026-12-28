@@ -1,6 +1,9 @@
+import { ui } from "../services/labels";
+import { useState as useVisibility } from "react";
 import { useState } from "react";
 import { api } from "../services/api";
 export default function PatientRecovery() {
+  const [visible, reveal] = useVisibility(false);
   const [msg, note] = useState(""),
     [busy, lock] = useState(false);
   async function submit(e) {
@@ -24,36 +27,44 @@ export default function PatientRecovery() {
   }
   return (
     <details>
-      <summary>Reset patient password</summary>
+      <summary>{ui("Reset patient password")}</summary>
       <div className="careGrid">
         <form className="card" onSubmit={submit}>
-          <h3>Request recovery</h3>
+          <h3>{ui("Request recovery")}</h3>
           <label>
-            Registered email
+            {ui("Registered email")}{" "}
             <input name="email" type="email" required />
           </label>
           <button className="btn" disabled={busy}>
-            Request code
+            {ui("Request code")}{" "}
           </button>
         </form>
         <form className="card" onSubmit={submit}>
-          <h3>Use your code</h3>
+          <h3>{ui("Use your code")}</h3>
           <label>
-            Private code
+            {ui("Private code")}{" "}
             <input name="token" required minLength={64} maxLength={64} />
           </label>
           <label>
-            New password
+            {ui("New password")}{" "}
             <input
-              type="password"
+              type={visible ? "text" : "password"}
               autoComplete="new-password"
               name="password"
               minLength={12}
               required
             />
           </label>
+          <button
+            type="button"
+            className="link"
+            aria-pressed={visible}
+            onClick={() => reveal(!visible)}
+          >
+            {ui(visible ? "Hide" : "Show")} {ui("password")}{" "}
+          </button>
           <button className="btn" disabled={busy}>
-            Reset password
+            {ui("Reset password")}{" "}
           </button>
         </form>
       </div>

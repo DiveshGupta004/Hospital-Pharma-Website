@@ -10,6 +10,8 @@ export const Picture = make("Picture", {
   image: Buffer,
 });
 export const Patient = make("Patient", {
+  creditLimit: Number,
+  creditVersion: Number,
   name: String,
   email: { type: String, unique: true },
   resetHash: { type: String, select: false },
@@ -22,6 +24,14 @@ export const Patient = make("Patient", {
 export const Request = make("CareRequest", {
   patient: { type: id, ref: "Patient" },
   kind: String,
+  cancelledAt: Date,
+  cancelledBy: String,
+  cancelledById: id,
+  readyAt: Date,
+  reviewedAt: Date,
+  dispensedAt: Date,
+  invoice: id,
+  lines: [{ medicine: id, quantity: Number }],
   reason: String,
   note: String,
   image: { type: Buffer, select: false },
@@ -47,5 +57,7 @@ export const Order = make("Order", {
   costMinor: Number,
   status: String,
   paidMinor: { type: Number, default: 0 },
-  payments: [{ amount: Number, at: Date, actor: id, reference: String }],
+  payments: [
+    { credit: Boolean, amount: Number, at: Date, actor: id, reference: String },
+  ],
 });

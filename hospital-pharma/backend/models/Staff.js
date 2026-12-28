@@ -50,6 +50,13 @@ staffSchema.methods.profile = function () {
     id: this.id,
     email: this.email,
     role: this.role,
+    ...(this.role === "admin"
+      ? {}
+      : {
+          canStock: this.canStock,
+          canBill: this.canBill,
+          canReview: this.canReview,
+        }),
     ...(this.name ? { name: this.name } : {}),
   };
 };

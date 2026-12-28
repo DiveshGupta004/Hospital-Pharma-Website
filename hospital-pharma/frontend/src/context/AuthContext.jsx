@@ -1,3 +1,5 @@
+import { held } from "../services/held";
+import { forgetSelection } from "../services/exchange";
 import { createContext, useContext, useState, useEffect } from "react";
 import { api } from "../services/api";
 import { navigate } from "../services/navigation";
@@ -12,14 +14,23 @@ export function AuthProvider({ children }) {
         .then((staff) => {
           if (live) setSession((prev) => prev || { staff, token: "cookie" });
         })
-        .catch(() => {});
+        .catch((e) => {
+          if (live && e.message.includes("Sign in")) {
+            held.clear();
+            sessionStorage.removeItem("staffLogin");
+          }
+        });
     return () => {
       live = false;
     };
   }, []);
   useEffect(() => {
     function expire(event) {
-      if (session && event.detail === session.token) setSession(null);
+      if (session && event.detail === session.token) {
+        held.clear();
+        forgetSelection();
+        setSession(null);
+      }
     }
     window.addEventListener("session-expired", expire);
     return () => window.removeEventListener("session-expired", expire);
@@ -38,7 +49,11 @@ export function AuthProvider({ children }) {
         "The server could not confirm logout. The local session has been cleared.",
       );
     } finally {
-      setSession(null);
+      {
+        held.clear();
+        forgetSelection();
+        setSession(null);
+      }
       sessionStorage.removeItem("staffLogin");
       navigate("home");
     }

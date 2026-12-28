@@ -1,3 +1,6 @@
+import { Recall, Settlement } from "../../pharmaPlus/Directory.jsx";
+import { ui } from "../../services/labels";
+import { Label } from "../../pharmaPlus/Print";
 import { useState } from "react";
 import { usePortal } from "../../context/PortalContext";
 import Heading from "../../components/admin/Heading";
@@ -14,8 +17,31 @@ export default function Inventory({ alerts }) {
         ["expired", "Expired"],
       ]).get(alerts) || "Batches",
     );
+  const [before, cutoff] = useState(""),
+    [vendor, choose] = useState("");
   const a = data["inventory/alerts"],
     batches = data["inventory/batches"];
+  function returnStock(b) {
+    open({
+      title: "Return to supplier",
+      body:
+        data.drug(b.medicine) +
+        " · " +
+        b.batchNumber +
+        " · " +
+        (data.suppliers.find((s) => s._id === b.supplier)?.name || b.supplier) +
+        " · " +
+        ui("Confirm dispatch. Record supplier credit in Movements."),
+      fields: [
+        ["quantity", "Units", "number", false, { min: 1, max: b.quantity }],
+        ["reference", "Return reference"],
+        ["reason", "Reason"],
+      ],
+      danger: true,
+      action: "Record return",
+      submit: (d) => send("inventory/batches/" + b._id + "/return", d),
+    });
+  }
   function receive(purchase) {
     const fields = [
       [
@@ -80,6 +106,7 @@ export default function Inventory({ alerts }) {
   }
   const rows = {
     Batches: batches,
+    Recalled: batches.filter((b) => b.recalled),
     Available: batches.filter((b) => b.status === "available"),
     "Expiring soon": a.upcoming,
     Expired: a.expired,
@@ -87,21 +114,55 @@ export default function Inventory({ alerts }) {
   return (
     <>
       <Heading
-        title="Inventory"
-        subtitle="Expiry dates use UTC. Upcoming alerts cover the next 30 days."
+        title={ui("Inventory")}
+        subtitle={ui(
+          "Expiry dates use UTC. Upcoming alerts cover the next 30 days.",
+        )}
       >
         <div className="buttons">
-          <button onClick={() => receive(false)}>Add batch</button>
+          <button onClick={() => receive(false)}>{ui("Add batch")}</button>
           <button className="primary" onClick={() => receive(true)}>
-            Record purchase
+            {ui("Record purchase")}{" "}
           </button>
         </div>
       </Heading>
+      {["Batches", "Available"].includes(tab) && (
+        <div className="sheet tools padded">
+          <label>
+            {ui("Expires through")}
+            <input
+              type="date"
+              value={before}
+              onChange={(e) => cutoff(e.target.value)}
+            />
+          </label>
+          <label>
+            {ui("Supplier")}
+            <select value={vendor} onChange={(e) => choose(e.target.value)}>
+              <option value="">{ui("All")}</option>
+              {data.suppliers.map((s) => (
+                <option value={s._id} key={s._id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            onClick={() => {
+              choose("");
+              cutoff("");
+            }}
+          >
+            {ui("Clear filters")}
+          </button>
+        </div>
+      )}
       <Tabs
         options={[
           "Batches",
           "Available",
           "Low stock",
+          "Recalled",
           "Expiring soon",
           "Expired",
           "Movements",
@@ -120,7 +181,7 @@ export default function Inventory({ alerts }) {
             ["Available", "quantity"],
             ["Threshold", "threshold"],
           ]}
-          empty="No low stock alerts."
+          empty={ui("No low stock alerts.")}
         />
       ) : tab === "Movements" ? (
         <DataTable
@@ -130,21 +191,66 @@ export default function Inventory({ alerts }) {
             ["Date", (r) => date(r.movement.at)],
             ["Medicine", (r) => data.drug(r.medicine)],
             ["Batch", "batchNumber"],
-            ["Type", (r) => r.movement.kind],
+            ["Type", (r) => ui(r.movement.kind)],
             ["Change", (r) => r.movement.change],
-            ["Reason", (r) => r.movement.reason],
+            ["Settlement", (r) => <Settlement row={r} />],
+            [
+              "Reason",
+              (r) =>
+                [r.movement.reference, r.movement.reason]
+                  .filter(Boolean)
+                  .join(" "),
+            ],
           ]}
         />
       ) : (
         <DataTable
           key={tab}
-          rows={rows[tab]}
-          search={(b) => data.drug(b.medicine) + " " + b.batchNumber}
+          rows={
+            ["Batches", "Available"].includes(tab)
+              ? rows[tab].filter(
+                  (b) =>
+                    (!before || b.expiryDate <= before) &&
+                    (!vendor || b.supplier === vendor),
+                )
+              : rows[tab]
+          }
+          search={(b) =>
+            [
+              data.drug(b.medicine),
+              b.batchNumber,
+              b.expiryDate,
+              data.meds.get(b.medicine)?.rack,
+              data.meds.get(b.medicine)?.shelf,
+            ].join(" ")
+          }
           columns={[
             ["Medicine", (b) => data.drug(b.medicine)],
             ["Batch", "batchNumber"],
+            [
+              "Location",
+              (b) =>
+                [
+                  data.meds.get(b.medicine)?.rack,
+                  data.meds.get(b.medicine)?.shelf,
+                ]
+                  .filter(Boolean)
+                  .join(" / ") || "—",
+            ],
             ["Expiry", "expiryDate"],
+            [
+              "Supplier return",
+              (b) =>
+                b.supplier && b.quantity > 0 ? (
+                  <button onClick={() => returnStock(b)}>
+                    {ui("Return to supplier")}{" "}
+                  </button>
+                ) : (
+                  "—"
+                ),
+            ],
             ["Units", "quantity"],
+            ["Recall", (b) => <Recall batch={b} />],
             [
               "Status",
               (b) => (
@@ -154,7 +260,7 @@ export default function Inventory({ alerts }) {
                     (b.expiryDate < today() || !b.quantity ? "bad" : "")
                   }
                 >
-                  {b.status || tab}
+                  {ui(b.status || tab)}
                 </span>
               ),
             ],
@@ -164,13 +270,20 @@ export default function Inventory({ alerts }) {
                 b.expiryDate < today() ? (
                   admin && b.quantity > 0 ? (
                     <button className="warn" onClick={() => adjust(b, true)}>
-                      Dispose
+                      {ui("Dispose")}{" "}
                     </button>
                   ) : (
                     "—"
                   )
                 ) : (
-                  <button onClick={() => adjust(b)}>Adjust</button>
+                  <>
+                    {data.meds.has(b.medicine) && (
+                      <Label batch={b} medicine={data.meds.get(b.medicine)} />
+                    )}
+                    {!b.recalled && (
+                      <button onClick={() => adjust(b)}>{ui("Adjust")}</button>
+                    )}
+                  </>
                 ),
             ],
           ]}

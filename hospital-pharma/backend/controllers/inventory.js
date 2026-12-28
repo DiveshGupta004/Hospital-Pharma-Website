@@ -34,11 +34,13 @@ function describe(batch) {
   return {
     ...batch.toObject(),
     movements: undefined,
-    status: expired
-      ? "expired"
-      : batch.quantity === 0
-        ? "out-of-stock"
-        : "available",
+    status: batch.recalled
+      ? "recalled"
+      : expired
+        ? "expired"
+        : batch.quantity === 0
+          ? "out-of-stock"
+          : "available",
   };
 }
 
@@ -81,6 +83,7 @@ export async function listBatches(req, res) {
   if (status === "expired") filter.expiryDate = { $lt: dateOnly() };
   if (status === "available" || status === "out-of-stock") {
     filter.expiryDate = { $gte: dateOnly() };
+    filter.recalled = { $ne: true };
     filter.quantity = status === "available" ? { $gt: 0 } : 0;
   }
 
@@ -100,6 +103,7 @@ export async function adjustStock(req, res) {
   const batch = await Batch.findOneAndUpdate(
     {
       _id: id,
+      recalled: { $ne: true },
       expiryDate: { $gte: dateOnly() },
       quantity:
         change < 0 ? { $gte: -change } : { $lte: MAX_QUANTITY - change },

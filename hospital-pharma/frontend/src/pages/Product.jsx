@@ -1,10 +1,11 @@
+import { t } from "../services/language";
 import { ArrowRight } from "lucide-react";
 import Page from "../components/Page";
 import Loader from "../components/Loader";
 
 export default function Product({ id }) {
   return (
-    <Page title="Medicine details">
+    <Page title={t("Medicine details", "दवा का विवरण")}>
       <Loader path={"medicines/" + id}>
         {(m) => (
           <div className="panel">
@@ -22,24 +23,26 @@ export default function Product({ id }) {
             </p>
             <p>
               {m.available
-                ? "Available stock recorded"
-                : "No available stock recorded"}
+                ? t("Available stock recorded", "स्टॉक उपलब्ध है")
+                : t("No available stock recorded", "स्टॉक उपलब्ध नहीं है")}
             </p>
             <p>{m.description}</p>
             {m.priceMinor > 0 && (
               <strong>
-                {new Intl.NumberFormat("en", {
+                {new Intl.NumberFormat("en-IN", {
                   style: "currency",
-                  currency: import.meta.env.VITE_CURRENCY || "USD",
+                  currency: "INR",
                 }).format(m.priceMinor / 100)}
               </strong>
             )}
             <p>
-              Contact the pharmacy to confirm availability. Consult your
-              clinician before taking any medicine.
+              {t(
+                "Contact the pharmacy to confirm availability. Consult your clinician before taking any medicine.",
+                "उपलब्धता की पुष्टि फार्मेसी से करें। दवा लेने से पहले अपने डॉक्टर से सलाह लें।",
+              )}
             </p>
             <a className="link" href="#contact">
-              Contact pharmacy <ArrowRight />
+              {t("Contact pharmacy", "फार्मेसी से संपर्क करें")} <ArrowRight />
             </a>
           </div>
         )}

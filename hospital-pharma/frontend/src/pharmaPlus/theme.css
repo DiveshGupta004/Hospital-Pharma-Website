@@ -103,39 +103,6 @@
     animation: none;
   }
 }
-@media screen {
-  .pharmaNight
-    .portal
-    :is(
-      .workspace,
-      .desk,
-      .sheet,
-      .topbar,
-      .metrics > *,
-      th,
-      td,
-      dialog,
-      input,
-      textarea,
-      select
-    ) {
-    background: #132339 !important;
-    color: #e6eefc !important;
-    border-color: #334b6a !important;
-  }
-  .pharmaNight .portal :is(h1, h2, h3, p, small, span, label, strong) {
-    color: #e6eefc;
-  }
-  .pharmaNight .portal .badge {
-    background: #215344;
-  }
-  .pharmaNight .portal .badge.bad {
-    background: #752b3c;
-  }
-  .pharmaNight .portal .desk > p[role="status"] {
-    background: #233856;
-  }
-}
 @media (max-width: 680px) {
   .portal .plus.tools {
     align-items: start;

@@ -1,12 +1,21 @@
+import { ui } from "../services/labels";
+import PurchaseHistory from "../components/PurchaseHistory";
+import { outstanding } from "../services/dispensing";
+import { useState as useVisibility } from "react";
+import Avatar from "../components/Avatar";
+import PrescriptionUpload from "../components/PrescriptionUpload";
+import Inbox from "../components/Inbox";
 import { useState, useEffect } from "react";
 import { api } from "../services/api";
-import { upload, download } from "../services/files";
+import { download } from "../services/files";
 import { money, date, net } from "../services/portal";
 import PatientRecovery from "../components/PatientRecovery";
 import Page from "../components/Page";
 const request = (path, body, method) =>
   api("care/" + path, body, "cookie", method);
 export default function Patient() {
+  const [visible, reveal] = useVisibility(false);
+
   const [data, set] = useState(),
     [newUser, signup] = useState(false),
     [busy, lock] = useState(false),
@@ -24,9 +33,11 @@ export default function Patient() {
       live = false;
     };
   }, []);
+  const [success, done] = useState(false);
   async function act(fn, reload = true) {
     if (busy) return;
     lock(true);
+    done(false);
     warn("");
     try {
       await fn();
@@ -43,44 +54,54 @@ export default function Patient() {
       e.preventDefault();
       const el = e.currentTarget;
       const d = Object.fromEntries(new FormData(el));
-      act(() => fn(d, el));
+      act(async () => {
+        await fn(d, el);
+        done(true);
+      });
     };
   }
   return (
-    <Page title={data ? "My pharmacy" : "Patient portal"}>
+    <Page title={ui(data ? "My pharmacy" : "Patient portal")}>
       <div className="care">
-        {error && <p role="alert">{error}</p>}
+        {success && !error && <p role="status">{ui("Changes saved")}</p>}
+        {error && <p role="alert">{ui(error)}</p>}
         {data === undefined ? (
-          "Checking session…"
+          ui("Checking session…")
         ) : !data ? (
           <>
             <form
               className="card"
               onSubmit={form((d) => request(newUser ? "register" : "login", d))}
             >
-              <h2>{newUser ? "Create account" : "Patient sign in"}</h2>
+              <h2>{ui(newUser ? "Create account" : "Patient sign in")}</h2>
               {newUser && (
                 <label>
-                  Name
-                  <input name="name" maxLength={80} required />
+                  {ui("Name")} <input name="name" maxLength={80} required />
                 </label>
               )}
               <label>
-                Email
-                <input name="email" type="email" required />
+                {ui("Email")} <input name="email" type="email" required />
               </label>
               <label>
-                Password
+                {ui("Password")}{" "}
                 <input
                   name="password"
-                  type="password"
+                  type={visible ? "text" : "password"}
                   required
                   minLength={12}
-                  placeholder="12 or more characters"
+                  placeholder={ui("12 or more characters")}
                 />
               </label>
+              <button
+                type="button"
+                className="link"
+                aria-pressed={visible}
+                onClick={() => reveal(!visible)}
+              >
+                {ui(visible ? "Hide" : "Show")} {ui("password")}{" "}
+              </button>
               <button disabled={busy} className="btn">
-                {newUser ? "Register" : "Sign in"}
+                {ui(newUser ? "Register" : "Sign in")}
               </button>
               <button
                 type="button"
@@ -90,7 +111,7 @@ export default function Patient() {
                   warn("");
                 }}
               >
-                {newUser ? "Back to sign in" : "Create patient account"}
+                {ui(newUser ? "Back to sign in" : "Create patient account")}
               </button>
             </form>
             <PatientRecovery />
@@ -100,8 +121,12 @@ export default function Patient() {
             <div className="careRow">
               <div>
                 <h2>{data.profile.name}</h2>
-                <p>Patient ID · {data.profile.id}</p>
-                <small>Show this ID at checkout to link your purchase.</small>
+                <p>
+                  {ui("Patient ID ·")} {data.profile.id}
+                </p>
+                <small>
+                  {ui("Show this ID at checkout to link your purchase.")}
+                </small>
               </div>
               <button
                 className="link"
@@ -112,18 +137,42 @@ export default function Patient() {
                   }, false)
                 }
               >
-                Sign out
+                {ui("Sign out")}{" "}
               </button>
             </div>
+            <Inbox
+              owner={data.profile.id}
+              items={[
+                ...data.requests.map((r) => [
+                  r._id + r.status,
+                  ui(r.kind) + " · " + ui(r.status),
+                ]),
+                ...data.sales
+                  .filter(
+                    (s) =>
+                      s.reminderDate &&
+                      s.reminderDate <= new Date().toLocaleDateString("sv-SE"),
+                  )
+                  .map((s) => [
+                    s._id + s.reminderDate,
+                    ui("Refill due") +
+                      " " +
+                      s.reminderDate +
+                      " · " +
+                      s.items.map((i) => i.name).join(", "),
+                  ]),
+              ]}
+            />
             <div className="careGrid">
               <form
                 className="card"
                 onSubmit={form((d) => request("profile", d, "PATCH"))}
               >
-                <h3>My profile</h3>
+                <h3>{ui("My profile")}</h3>
+                <Avatar />
                 <p>{data.profile.email}</p>
                 <label>
-                  Name
+                  {ui("Name")}{" "}
                   <input
                     name="name"
                     required
@@ -131,7 +180,7 @@ export default function Patient() {
                   />
                 </label>
                 <label>
-                  Phone
+                  {ui("Phone")}{" "}
                   <input
                     name="phone"
                     type="tel"
@@ -139,47 +188,68 @@ export default function Patient() {
                   />
                 </label>
                 <button className="btn" disabled={busy}>
-                  Save profile
+                  {ui("Save profile")}{" "}
                 </button>
               </form>
-              <form
-                className="card"
-                onSubmit={form(async (d, el) => {
-                  await upload("care/prescriptions", d.image, "cookie");
-                  el.reset();
-                })}
-              >
-                <h3>Prescription review</h3>
-                <p>
-                  Use fictional examples only. Upload a JPG, PNG or WebP up to 4
-                  MB.
-                </p>
-                <label>
-                  Prescription image
-                  <input
-                    name="image"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    required
-                  />
-                </label>
-                <button disabled={busy} className="btn">
-                  Send for review
-                </button>
-              </form>
+              <PrescriptionUpload act={act} busy={busy} />
             </div>
             <div className="careRow">
-              <h2>Requests</h2>
+              <h2>{ui("Requests")}</h2>
               <button className="link" onClick={() => act(() => {})}>
-                Refresh
+                {ui("Refresh")}{" "}
               </button>
             </div>
-            {!data.requests.length && <p>No requests yet.</p>}
+            {!data.requests.length && <p>{ui("No requests yet.")}</p>}
             {data.requests.map((r) => (
               <div className="careRow" key={r._id}>
                 <div>
-                  {date(r.createdAt)} · {r.kind} · <b>{r.status}</b>
+                  {date(r.createdAt)} · {ui(r.kind)} · <b>{ui(r.status)}</b>
                   <p>{r.note}</p>
+                  <ol className="timeline">
+                    {[
+                      ["Submitted", r.createdAt],
+                      [
+                        r.status === "Declined" ? "Declined" : "Approved",
+                        r.reviewedAt,
+                      ],
+                      ["Ready for pickup", r.readyAt],
+                      ["Dispensed", r.dispensedAt],
+                      ["Cancelled", r.cancelledAt],
+                    ]
+                      .filter((x) => x[1])
+                      .map(([stage, at]) => (
+                        <li key={stage}>
+                          {ui(stage)} · {date(at)}
+                        </li>
+                      ))}
+                  </ol>
+                  {["Refill", "Prescription"].includes(r.kind) &&
+                    ["Pending", "Approved", "Ready for pickup"].includes(
+                      r.status,
+                    ) && (
+                      <details>
+                        <summary>{ui("Cancel request")}</summary>
+                        <form
+                          onSubmit={form((d) =>
+                            request("requests/" + r._id + "/cancel", d),
+                          )}
+                        >
+                          <label>
+                            {ui("Reason")}
+                            <input name="reason" required maxLength={180} />
+                          </label>
+                          <button disabled={busy}>
+                            {ui("Confirm cancellation")}
+                          </button>
+                        </form>
+                      </details>
+                    )}
+                  {r.cancelledBy && <p>{ui(r.cancelledBy)}</p>}
+                  {r.reason && (
+                    <p>
+                      {ui("Reason ·")} {r.reason}
+                    </p>
+                  )}
                 </div>
                 {r.kind === "Prescription" && (
                   <button
@@ -196,46 +266,83 @@ export default function Patient() {
                       )
                     }
                   >
-                    Download image
+                    {ui("Download image")}{" "}
                   </button>
                 )}
               </div>
             ))}
-            <h2>Purchases</h2>
-            {!data.sales.length && <p>No purchases linked yet.</p>}
-            {data.sales.map((s) => (
-              <div className="careRow" key={s._id}>
-                <div>
-                  {date(s.createdAt)} · {money(net(s), s.currency)}
-                  <p>
-                    {s.items.map((i) => i.name + " × " + i.quantity).join(", ")}
-                  </p>
-                </div>
-                <button
-                  className="link"
-                  onClick={() =>
-                    act(
-                      () =>
-                        download(
-                          "care/invoice/" + s._id,
-                          "invoice.pdf",
-                          "cookie",
+            <h2>{ui("Purchases")}</h2>
+            <PurchaseHistory sales={data.sales}>
+              {(s) => (
+                <div className="careRow" key={s._id}>
+                  <div>
+                    <form
+                      onSubmit={form((d) =>
+                        request(
+                          "reminders/" + s._id,
+                          { date: d.date || null },
+                          "PATCH",
                         ),
-                      false,
-                    )
-                  }
-                >
-                  Invoice PDF
-                </button>
-                <button
-                  className="btn"
-                  disabled={busy}
-                  onClick={() => act(() => request("refill/" + s._id, {}))}
-                >
-                  Request refill
-                </button>
-              </div>
-            ))}
+                      )}
+                    >
+                      <label>
+                        {ui("Refill reminder")}{" "}
+                        <input
+                          type="date"
+                          name="date"
+                          defaultValue={s.reminderDate || ""}
+                        />
+                      </label>
+                      <button className="link" disabled={busy}>
+                        {ui("Save reminder")}{" "}
+                      </button>
+                    </form>
+                    <small>
+                      {s.invoiceNumber || s.reference} {ui("· Balance")}{" "}
+                      {money(outstanding(s), s.currency)}
+                    </small>
+                    {date(s.createdAt)} · {money(net(s), s.currency)}
+                    <p>
+                      {s.items
+                        .map((i) => i.name + " × " + i.quantity)
+                        .join(", ")}
+                    </p>
+                  </div>
+                  <button
+                    className="link"
+                    onClick={() =>
+                      act(
+                        () =>
+                          download(
+                            "care/invoice/" + s._id,
+                            "invoice.pdf",
+                            "cookie",
+                          ),
+                        false,
+                      )
+                    }
+                  >
+                    {ui("Invoice PDF")}{" "}
+                  </button>
+                  <button
+                    className="btn"
+                    disabled={
+                      busy ||
+                      data.requests.some(
+                        (r) =>
+                          r.sale === s._id &&
+                          ["Pending", "Approved", "Ready for pickup"].includes(
+                            r.status,
+                          ),
+                      )
+                    }
+                    onClick={() => act(() => request("refill/" + s._id, {}))}
+                  >
+                    {ui("Request refill")}{" "}
+                  </button>
+                </div>
+              )}
+            </PurchaseHistory>
           </>
         )}
       </div>

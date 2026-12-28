@@ -1,3 +1,5 @@
+import { Makers } from "../../pharmaPlus/Directory.jsx";
+import { ui } from "../../services/labels";
 import { upload } from "../../services/files";
 import { useState } from "react";
 import { Plus, Pill } from "lucide-react";
@@ -9,10 +11,19 @@ const fields = [
   ["name", "Medicine name"],
   ["strength", "Strength"],
   ["form", "Form"],
-  ["manufacturer", "Manufacturer"],
+  ["manufacturer", "Manufacturer", "text", false, { list: "makers" }],
   ["category", "Category", "text", true],
   ["priceMinor", "Selling price", "money"],
-  ["lowStock", "New alert threshold", "number", true, { min: 0 }],
+  ["rack", "Rack", "text", true, { maxLength: 40 }],
+  ["shelf", "Shelf", "text", true, { maxLength: 40 }],
+  [
+    "hsn",
+    "HSN code",
+    "text",
+    true,
+    { pattern: "[0-9]{4}([0-9]{2}){0,2}", title: "4, 6 or 8 digits" },
+  ],
+  ["lowStock", "Minimum units", "number", true, { min: 0 }],
   ["imageUrl", "Image URL (HTTPS)", "url", true, { pattern: "https://.*" }],
   ["description", "Description", "textarea", true],
 ];
@@ -46,15 +57,22 @@ export default function Medicines() {
   }
   return (
     <>
-      <Heading title="Medicines" subtitle="Manage the public medicine catalog.">
+      {" "}
+      <Makers />
+      <Heading
+        title={ui("Medicines")}
+        subtitle={ui("Manage the public medicine catalog.")}
+      >
         <button className="primary" onClick={() => edit()}>
           <Plus />
-          Add medicine
+          {ui("Add medicine")}{" "}
         </button>
       </Heading>
       <DataTable
         rows={medicines.filter((m) => !category || m.category === category)}
-        search={(m) => label(m) + " " + m.manufacturer}
+        search={(m) =>
+          [label(m), m.manufacturer, m.rack, m.shelf, m.hsn].join(" ")
+        }
         columns={[
           [
             "Medicine",
@@ -75,17 +93,28 @@ export default function Medicines() {
                 </div>
               </div>
             ),
+            "name",
           ],
+          [
+            "Location",
+            (m) => [m.rack, m.shelf].filter(Boolean).join(" / ") || "—",
+          ],
+          ["HSN", "hsn"],
+          ["Minimum", "lowStock"],
           ["Category", "category"],
           ["Manufacturer", "manufacturer"],
-          ["Price", (m) => (m.priceMinor ? money(m.priceMinor) : "Unpriced")],
+          [
+            "Price",
+            (m) => (m.priceMinor ? money(m.priceMinor) : ui("Unpriced")),
+            "priceMinor",
+          ],
           [
             "Actions",
             (m) => (
               <div className="buttons">
-                <button onClick={() => edit(m)}>Edit</button>
+                <button onClick={() => edit(m)}>{ui("Edit")}</button>
                 <label className="cursor-pointer">
-                  Upload photo
+                  {ui("Upload photo")}{" "}
                   <input
                     className="sr-only"
                     type="file"
@@ -117,7 +146,7 @@ export default function Medicines() {
                       )
                     }
                   >
-                    Archive
+                    {ui("Archive")}{" "}
                   </button>
                 )}
               </div>
@@ -126,11 +155,11 @@ export default function Medicines() {
         ]}
       >
         <select
-          aria-label="Category"
+          aria-label={ui("Category")}
           value={category}
           onChange={(e) => filter(e.target.value)}
         >
-          <option value="">All categories</option>
+          <option value="">{ui("All categories")}</option>
           {[...new Set(medicines.map((m) => m.category).filter(Boolean))].map(
             (c) => (
               <option key={c}>{c}</option>

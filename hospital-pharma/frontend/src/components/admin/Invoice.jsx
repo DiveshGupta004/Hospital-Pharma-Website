@@ -1,3 +1,5 @@
+import { ui } from "../../services/labels";
+import { Receipt } from "../../pharmaPlus/Print";
 import { useState } from "react";
 import { usePortal } from "../../context/PortalContext";
 import { Download } from "lucide-react";
@@ -17,7 +19,8 @@ export default function Invoice({ sale }) {
         throw Error();
       const link = document.createElement("a");
       link.href = URL.createObjectURL(await response.blob());
-      link.download = "invoice-" + sale.reference + ".pdf";
+      link.download =
+        "invoice-" + (sale.invoiceNumber || sale.reference) + ".pdf";
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000);
     } catch {
@@ -27,9 +30,12 @@ export default function Invoice({ sale }) {
     }
   }
   return (
-    <button disabled={busy} onClick={download}>
-      <Download />
-      Invoice
-    </button>
+    <>
+      <Receipt sale={sale} />
+      <button disabled={busy} onClick={download}>
+        <Download />
+        {ui("Invoice")}{" "}
+      </button>
+    </>
   );
 }

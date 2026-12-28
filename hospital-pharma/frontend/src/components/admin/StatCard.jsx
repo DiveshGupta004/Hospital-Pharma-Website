@@ -1,3 +1,4 @@
+import { ui } from "../../services/labels";
 export default function StatCard({
   icon: Icon,
   name,
@@ -11,7 +12,7 @@ export default function StatCard({
         <Icon />
       </i>
       <div>
-        <p>{name}</p>
+        <p>{ui(name)}</p>
         <strong>{value}</strong>
         {hint && <small>{hint}</small>}
       </div>

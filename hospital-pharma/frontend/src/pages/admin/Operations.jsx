@@ -1,9 +1,11 @@
+import { ui } from "../../services/labels";
+import { download } from "../../services/files";
 import { usePortal } from "../../context/PortalContext";
 import { useAuth } from "../../context/AuthContext";
 import { date, today, money, label } from "../../services/portal";
 import DataTable from "../../components/admin/DataTable";
 export default function Operations() {
-  const { data, admin, open, send } = usePortal();
+  const { data, admin, token, notify, open, send } = usePortal();
   const { session } = useAuth();
   const shifts = data["work/shifts"],
     active = shifts.some((s) => s.open === session.staff.id);
@@ -56,14 +58,14 @@ export default function Operations() {
   return (
     <>
       <div className="row mb-5">
-        <h1>Attendance</h1>
+        <h1>{ui("Attendance")}</h1>
         <button className="primary" onClick={clock}>
-          {active ? "Clock out" : "Clock in"}
+          {ui(active ? "Clock out" : "Clock in")}
         </button>
       </div>
       <DataTable
         rows={shifts}
-        empty="No shifts yet. Clock in to start your first shift."
+        empty={ui("No shifts yet. Clock in to start your first shift.")}
         columns={[
           ["Staff", (s) => s.staff?.email],
           [
@@ -82,14 +84,14 @@ export default function Operations() {
       {admin && (
         <>
           <div className="row my-5">
-            <h2>Purchase orders</h2>
+            <h2>{ui("Purchase orders")}</h2>
             <button className="primary" onClick={create}>
-              New order
+              {ui("New order")}{" "}
             </button>
           </div>
           <DataTable
             rows={data["work/orders"]}
-            empty="No purchase orders yet."
+            empty={ui("No purchase orders yet.")}
             search={(o) => o.reference + " " + data.drug(o.medicine)}
             columns={[
               [
@@ -97,6 +99,17 @@ export default function Operations() {
                 (o) => (
                   <>
                     {o.reference}
+                    <button
+                      onClick={() =>
+                        download(
+                          "work/orders/" + o._id + "/pdf",
+                          "purchase-order.pdf",
+                          token,
+                        ).catch((e) => notify(e.message))
+                      }
+                    >
+                      {ui("Order PDF")}{" "}
+                    </button>
                     <small>
                       {data.suppliers.find((s) => s._id === o.supplier)?.name ||
                         "Archived supplier"}
@@ -120,7 +133,8 @@ export default function Operations() {
                   Array.isArray(o.payments) && o.payments.length
                     ? o.payments.filter(Boolean).map((p) => (
                         <small key={p._id}>
-                          {date(p.at)} · {p.reference} · {money(p.amount)}
+                          {p.credit && ui("Credit applied")} {date(p.at)} ·{" "}
+                          {p.reference} · {money(p.amount)}
                         </small>
                       ))
                     : "—",
@@ -131,11 +145,11 @@ export default function Operations() {
                   !o.medicine || !o.supplier || !o._id ? (
                     "Incomplete order"
                   ) : o.status === "Ordered" ? (
-                    <button onClick={() => receive(o)}>Receive</button>
+                    <button onClick={() => receive(o)}>{ui("Receive")}</button>
                   ) : balance(o) === null ? (
                     "Check balance"
                   ) : balance(o) > 0 ? (
-                    <button onClick={() => pay(o)}>Pay supplier</button>
+                    <button onClick={() => pay(o)}>{ui("Pay supplier")}</button>
                   ) : (
                     "Paid"
                   ),

@@ -1,3 +1,5 @@
+import pharmacy from "./routes/pharmacy.js";
+import accounts from "./routes/accounts.js";
 import work from "./routes/work.js";
 import care from "./routes/care.js";
 import express from "express";
@@ -34,6 +36,8 @@ export function createApp(clientOrigin = "http://localhost:5173") {
   });
 
   app.use("/api", audit);
+  app.use("/api/pharmacy", pharmacy);
+  app.use("/api/accounts", accounts);
   app.use("/api/work", work);
   app.use("/api/care", care);
   app.use("/api/auth", auth);

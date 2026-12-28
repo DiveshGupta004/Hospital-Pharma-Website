@@ -1,6 +1,7 @@
-import { Picture, Patient } from "../models/Care.js";
-import { quote, balance, portion } from "../models/Pricing.js";
+import { Picture, Patient, Request } from "../models/Care.js";
+import { quote, balance, portion } from "../models/pricing.js";
 import { permission } from "../middleware/auth.js";
+import { InvoiceSeries } from "../models/Operations.js";
 import { Router } from "express";
 import mongoose from "mongoose";
 import PDFDocument from "pdfkit";
@@ -28,6 +29,8 @@ router.post("/", permission("canBill"), async (req, res) => {
     .strictObject({
       reference,
       patient: objectId.optional(),
+      requestId: objectId.optional(),
+      interstate: z.boolean().default(false),
       discountBps: rate,
       inclusive: z.boolean().default(true),
       paidBy: method.optional(),
@@ -58,6 +61,8 @@ router.post("/", permission("canBill"), async (req, res) => {
       found(await Patient.exists({ _id: data.patient }).session(session));
     const sale = new Sale({
       patient: data.patient,
+      requestId: data.requestId,
+      interstate: data.interstate,
       discountBps: data.discountBps,
       inclusive: data.inclusive,
       address: site?.address,
@@ -72,6 +77,7 @@ router.post("/", permission("canBill"), async (req, res) => {
       const batch = await Batch.findOneAndUpdate(
         {
           _id: batchId,
+          recalled: { $ne: true },
           quantity: { $gte: quantity },
           expiryDate: { $gte: day() },
         },
@@ -90,7 +96,8 @@ router.post("/", permission("canBill"), async (req, res) => {
         },
         { session },
       ).select("medicine batchNumber costMinor");
-      if (!batch) fail(409, "Missing, expired or insufficient stock.");
+      if (!batch)
+        fail(409, "Missing, expired, recalled or insufficient stock.");
       const med = await Medicine.findOne({
         _id: batch.medicine,
         archived: { $ne: true },
@@ -104,6 +111,8 @@ router.post("/", permission("canBill"), async (req, res) => {
         data.inclusive,
       );
       sale.items.push({
+        medicine: med._id,
+        hsn: med.hsn,
         discountMinor,
         taxMinor,
         lineMinor,
@@ -170,6 +179,70 @@ router.post("/", permission("canBill"), async (req, res) => {
         );
       sale.exchangeFor = previous.reference;
     }
+    if (data.requestId) {
+      if (
+        !data.patient ||
+        data.exchange ||
+        (req.staff.role !== "admin" && req.staff.canReview === false)
+      )
+        fail(403, "Review access and matching patient required.");
+      const request = await Request.findOneAndUpdate(
+        {
+          _id: data.requestId,
+          patient: data.patient,
+          status: "Ready for pickup",
+        },
+        { status: "Dispensed", invoice: sale._id, dispensedAt: new Date() },
+        { session },
+      );
+      if (!request)
+        fail(409, "This prescription is no longer ready for pickup.");
+      const totals = new Map();
+      for (const item of sale.items)
+        totals.set(
+          String(item.medicine),
+          (totals.get(String(item.medicine)) || 0) + item.quantity,
+        );
+      if (
+        totals.size !== request.lines.length ||
+        request.lines.some((x) => totals.get(String(x.medicine)) !== x.quantity)
+      )
+        fail(409, "Match the reviewed medicines and quantities.");
+    }
+    if (sale.patient && balance(sale) > 0) {
+      const customer = found(
+        await Patient.findByIdAndUpdate(
+          sale.patient,
+          { $inc: { creditVersion: 1 } },
+          { session, returnDocument: "after" },
+        ),
+      );
+      if (customer.creditLimit != null) {
+        const unpaid = await Sale.find({
+          patient: sale.patient,
+          currency: "INR",
+        })
+          .select("totalMinor payments refunds")
+          .session(session);
+        if (
+          unpaid.reduce((n, s) => n + Math.max(0, balance(s)), balance(sale)) >
+          customer.creditLimit
+        )
+          fail(
+            409,
+            "Customer credit limit exceeded. Collect payment or review the limit.",
+          );
+      }
+    }
+    const series = await InvoiceSeries.findByIdAndUpdate(
+      "main",
+      { $inc: { last: 1 } },
+      { session, upsert: true, returnDocument: "after" },
+    );
+    sale.invoiceNumber =
+      (series.prefix || "PH") + "-" + String(series.last).padStart(5, "0");
+    sale.gstin = series.gstin;
+    sale.licence = series.licence;
     await sale.save({ session });
     return sale;
   });
@@ -217,9 +290,18 @@ router.post("/:id/returns", requireAdmin, async (req, res) => {
   res.json(updated);
 });
 router.post("/:id/payments", permission("canBill"), async (req, res) => {
-  const data = z.strictObject({ reference, method }).parse(req.body);
+  const data = z
+    .strictObject({
+      reference,
+      method,
+      amountMinor: z.int().positive().optional(),
+    })
+    .parse(req.body);
   const sale = found(await Sale.findById(objectId.parse(req.params.id)));
-  const amountMinor = balance(sale);
+  const due = balance(sale);
+  if (data.amountMinor && data.amountMinor > due)
+    fail(400, "Amount exceeds outstanding balance.");
+  const amountMinor = data.amountMinor ?? due;
   if (!amountMinor || sale.payments.some((x) => x.reference === data.reference))
     fail(409, "Already settled or duplicate payment.");
   const updated = await Sale.findOneAndUpdate(
@@ -326,7 +408,27 @@ export async function invoice(sale, res) {
   doc
     .moveDown()
     .fontSize(15)
-    .text("Invoice " + sale.reference);
+    .text("Invoice " + (sale.invoiceNumber || sale.reference))
+    .fontSize(10)
+    .text(
+      [
+        sale.gstin && "GSTIN " + sale.gstin,
+        sale.licence && "Drug licence " + sale.licence,
+      ]
+        .filter(Boolean)
+        .join("    "),
+    )
+    .fontSize(10)
+    .text(
+      "UTC " +
+        sale.createdAt.toISOString().slice(0, 10) +
+        "    " +
+        (sale.interstate == null
+          ? "GST"
+          : sale.interstate
+            ? "Interstate"
+            : "Intra-state"),
+    );
   doc
     .fillColor("#374151")
     .fontSize(10)
@@ -338,7 +440,17 @@ export async function invoice(sale, res) {
     doc
       .font("Helvetica")
       .fontSize(10)
-      .text("Batch " + line.batchNumber);
+      .text(
+        "Batch " + line.batchNumber + "    HSN " + (line.hsn || "Not entered"),
+      );
+    const tax = line.taxMinor || 0,
+      half = Math.floor(tax / 2);
+    if (sale.interstate != null)
+      doc.text(
+        sale.interstate
+          ? "IGST " + money(tax)
+          : "CGST " + money(half) + "    SGST " + money(tax - half),
+      );
     doc
       .text(
         line.quantity +

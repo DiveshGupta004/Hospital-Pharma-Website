@@ -1,10 +1,14 @@
+import { ui } from "../../services/labels";
 import { useState } from "react";
 import { money, currency } from "../../services/portal";
 export default function RevenueChart({ items }) {
+  const [end, until] = useState("");
   const [days, choose] = useState(7),
     [focus, set] = useState(null);
   const values = Array.from({ length: days }, (_, i) => {
-    const date = new Date(Date.now() - (days - i - 1) * 86400000);
+    const date = new Date(
+      (end ? Date.parse(end) : Date.now()) - (days - i - 1) * 86400000,
+    );
     const key = date.toISOString().slice(0, 10);
     return {
       key,
@@ -23,9 +27,9 @@ export default function RevenueChart({ items }) {
   return (
     <div className="sheet chart">
       <div className="row">
-        <h2>Net revenue</h2>
+        <h2>{ui("Net revenue")}</h2>
         <select
-          aria-label="Chart period"
+          aria-label={ui("Chart period")}
           value={days}
           onChange={(e) => {
             choose(Number(e.target.value));
@@ -34,15 +38,28 @@ export default function RevenueChart({ items }) {
         >
           {[7, 14, 30].map((n) => (
             <option key={n} value={n}>
-              Last {n} days
+              {n} {ui("days")}{" "}
             </option>
           ))}
         </select>
       </div>
+      <label>
+        {ui("Through")}{" "}
+        <input
+          type="date"
+          value={end}
+          onChange={(e) => {
+            until(e.target.value);
+            set(null);
+          }}
+        />
+      </label>
       <strong>
         {money(selected ? selected.n : values.reduce((a, b) => a + b.n, 0))}
       </strong>
-      <small>{selected ? selected.label : "Total"} · UTC</small>
+      <small>
+        {ui(selected ? selected.label : "Total")} {ui("· UTC")}
+      </small>
       <div className="plot" onMouseLeave={() => set(null)}>
         {values.map((v, i) => (
           <button
@@ -60,7 +77,7 @@ export default function RevenueChart({ items }) {
                   v.n < 0 ? "#e05353" : v.n === 0 ? "#ccd9e8" : undefined,
               }}
             />
-            <small>{i % Math.ceil(days / 7) === 0 ? v.label : ""}</small>
+            <small>{ui(i % Math.ceil(days / 7) === 0 ? v.label : "")}</small>
           </button>
         ))}
       </div>

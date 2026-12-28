@@ -500,3 +500,148 @@ aside {
     }
   }
 }
+.inbox {
+  display: block;
+  border: 1px solid #d6e5f5;
+  border-radius: 14px;
+  padding: 16px;
+  background: white;
+  margin: 16px 0;
+}
+.inbox summary {
+  font-weight: 750;
+  cursor: pointer;
+  color: #164ca8;
+}
+.finder {
+  position: relative;
+  z-index: 5;
+}
+.suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+  background: white;
+  border-radius: 14px;
+  box-shadow: 0 12px 36px #0b336629;
+  padding: 8px;
+  max-height: 205px;
+  overflow: auto;
+}
+.finder:not(:focus-within) .suggestions {
+  display: none;
+}
+.suggestions a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #183562;
+  padding: 10px;
+}
+.suggestions a:hover,
+.suggestions a:focus {
+  background: #eff6ff;
+}
+.lightbox {
+  margin: auto;
+  padding: 15px;
+  border-radius: 16px;
+}
+.lightbox::backdrop {
+  background: #0c2036c9;
+}
+:focus-visible {
+  outline: 3px solid #4678ef;
+  outline-offset: 3px;
+}
+.jump {
+  position: fixed;
+  top: -200px;
+  z-index: 100;
+  padding: 14px;
+  background: white;
+}
+.jump:focus {
+  top: 4px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .portal .rail,
+  .portal .desk {
+    transition:
+      width 0.22s,
+      margin 0.22s,
+      transform 0.22s;
+  }
+  main > section,
+  .portal .sheet,
+  dialog[open] {
+    animation: enterView 0.2s ease-out;
+  }
+  .wrap p[role="status"] {
+    background: linear-gradient(100deg, #eef5fc, #fff, #eef5fc);
+    background-size: 220%;
+    animation: shimmer 1.3s infinite;
+    border-radius: 12px;
+    padding: 20px;
+  }
+  @keyframes shimmer {
+    to {
+      background-position: 220%;
+    }
+  }
+  @keyframes enterView {
+    from {
+      opacity: 0.3;
+      translate: 0 4px;
+    }
+    to {
+      opacity: 1;
+      translate: 0;
+    }
+  }
+}
+@media (max-width: 540px) {
+  .bar {
+    gap: 7px;
+  }
+  .bar .logo {
+    font-size: 18px;
+    min-width: 0;
+  }
+  .bar .logo small {
+    font-size: 7px;
+  }
+  .bar .link {
+    font-size: 13px;
+  }
+  .bar .logo span {
+    width: 32px;
+    height: 32px;
+  }
+  .portal .top {
+    gap: 6px;
+  }
+  .portal .top b {
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+.timeline {
+  list-style: disc;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+  color: #30547b;
+}
+.timeline li::marker {
+  color: #148776;
+}
+.care .careRow > * {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.care .careRow {
+  flex-wrap: wrap;
+}

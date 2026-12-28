@@ -16,6 +16,7 @@ export async function api(path, body, token, method) {
   if (
     response.status === 401 &&
     !["care/me", "care/login", "care/profile", "care/logout"].includes(path) &&
+    !path.startsWith("care/requests/") &&
     !path.startsWith("care/refill/") &&
     token &&
     path !== "auth/logout" &&

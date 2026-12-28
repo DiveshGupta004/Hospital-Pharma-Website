@@ -1,5 +1,7 @@
 import { Pill, ChevronRight } from "lucide-react";
 import { navigate } from "../services/navigation";
+import { t } from "../services/language";
+import { money } from "../services/portal";
 import Finder from "../components/Finder";
 import Page from "../components/Page";
 import Loader from "../components/Loader";
@@ -11,6 +13,8 @@ export default function Catalog({ query }) {
     page = Number(params.get("page")) || 1;
   const url = new URLSearchParams({ page: String(page), limit: "12" });
   if (params.get("category")) url.set("category", params.get("category"));
+  for (const k of ["minPrice", "maxPrice"])
+    if (params.get(k)) url.set(k, params.get(k));
   if (q) url.set("q", q);
   if (form) url.set("form", form);
   function change(n) {
@@ -18,8 +22,37 @@ export default function Catalog({ query }) {
     navigate("medicines?" + url);
   }
   return (
-    <Page title="Medicine catalog">
+    <Page title={params.get("category") || t("Medicine catalog", "दवा सूची")}>
       <Finder initial={q} />
+      <form
+        className="my-4 flex flex-wrap items-end gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const d = new FormData(e.currentTarget);
+          for (const [k, v] of d)
+            if (v) url.set(k, String(Math.round(Number(v) * 100)));
+            else url.delete(k);
+          change(1);
+        }}
+      >
+        {["minPrice", "maxPrice"].map((k, i) => (
+          <label key={k}>
+            {i ? t("Maximum ₹", "अधिकतम ₹") : t("Minimum ₹", "न्यूनतम ₹")}
+            <input
+              type="number"
+              min="0"
+              max="1000000"
+              step="0.01"
+              name={k}
+              defaultValue={params.has(k) ? Number(params.get(k)) / 100 : ""}
+            />
+          </label>
+        ))}
+        <button className="btn">{t("Apply", "लागू करें")}</button>
+        <a className="link" href="#categories">
+          {t("Browse categories", "श्रेणियाँ देखें")}
+        </a>
+      </form>
       <Loader path="medicines/categories">
         {(cats) => (
           <select
@@ -31,7 +64,7 @@ export default function Catalog({ query }) {
               change(1);
             }}
           >
-            <option value="">All categories</option>
+            <option value="">{t("All categories", "सभी श्रेणियाँ")}</option>
             {cats.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -54,9 +87,12 @@ export default function Catalog({ query }) {
           <>
             {!items.length ? (
               <p>
-                No medicines found. Try a different search or{" "}
+                {t(
+                  "No medicines found. Try a different search or",
+                  "कोई दवा नहीं मिली। फिर से खोजें या",
+                )}{" "}
                 <a className="link" href="#contact">
-                  contact the pharmacy
+                  {t("contact the pharmacy", "फार्मेसी से संपर्क करें")}
                 </a>
                 .
               </p>
@@ -81,6 +117,7 @@ export default function Catalog({ query }) {
                       {m.strength} · {m.form}
                     </p>
                     <p>{m.manufacturer}</p>
+                    {m.priceMinor > 0 && <strong>{money(m.priceMinor)}</strong>}
                   </a>
                 ))}
               </div>
@@ -88,12 +125,12 @@ export default function Catalog({ query }) {
             <div className="my-8 flex gap-6">
               {page > 1 && (
                 <button className="link" onClick={() => change(page - 1)}>
-                  Previous
+                  {t("Previous", "पिछला")}
                 </button>
               )}
               {items.length === 12 && (
                 <button className="link" onClick={() => change(page + 1)}>
-                  Next <ChevronRight />
+                  {t("Next", "अगला")} <ChevronRight />
                 </button>
               )}
             </div>

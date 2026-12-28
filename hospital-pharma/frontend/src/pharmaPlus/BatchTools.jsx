@@ -1,12 +1,14 @@
+import { ui } from "../services/labels";
+import { readBook } from "./excel";
+import { money } from "../services/portal";
 import { useState } from "react";
 import { usePortal } from "../context/PortalContext";
-import { orders, parse } from "./core";
+import { parse } from "./core";
 export default function BatchTools({ onAdd }) {
-  const { data, send, admin } = usePortal();
+  const { data, send, admin, open } = usePortal();
   const batches = data["inventory/batches"];
   const [code, set] = useState(""),
-    [msg, note] = useState(""),
-    [target, goal] = useState(20);
+    [msg, note] = useState("");
   const [raw, edit] = useState(""),
     [busy, lock] = useState(false);
   const list = code.trim()
@@ -14,19 +16,52 @@ export default function BatchTools({ onAdd }) {
         (b) => b.batchNumber.toUpperCase() === code.trim().toUpperCase(),
       )
     : [];
-  let plan = [],
-    error = "",
-    preview = [],
+
+  let preview = [],
     invalid = "";
-  try {
-    plan = orders(data.medicines, batches, target);
-  } catch (e) {
-    error = e.message;
+  const stock = new Map();
+  function count(id, n) {
+    stock.set(id, (stock.get(id) || 0) + n);
+  }
+  for (const b of batches)
+    if (b.status === "available") count(b.medicine, b.quantity);
+  for (const o of data["work/orders"] || [])
+    if (o.status === "Ordered") count(o.medicine, o.quantity);
+  const plan = data.medicines
+    .filter((m) => !m.archived)
+    .map((m) => [m._id, (m.lowStock ?? 10) - (stock.get(m._id) || 0)])
+    .filter(([, n]) => n > 0);
+  function order(medicine, quantity) {
+    open({
+      title: "New purchase order",
+      body: data.drug(medicine),
+      initial: { quantity },
+      fields: [
+        ["reference", "Order reference"],
+        ["supplier", "Supplier", data.suppliers.map((s) => [s._id, s.name])],
+        ["quantity", "Units", "number", false, { min: 1 }],
+        ["costMinor", "Unit cost", "money", false, { min: 0.01 }],
+      ],
+      submit: (d) => send("work/orders", { ...d, medicine }),
+    });
   }
   try {
     preview = parse(raw);
   } catch (e) {
     invalid = e.message;
+  }
+  async function load(file) {
+    if (busy) return;
+    lock(true);
+    edit("");
+    try {
+      edit(await readBook(file));
+      note("Check the preview before importing.");
+    } catch (e) {
+      note(e.message);
+    } finally {
+      lock(false);
+    }
   }
   async function scan(e) {
     const file = e.target.files[0];
@@ -90,11 +125,11 @@ export default function BatchTools({ onAdd }) {
     <section className="plus sheet padded">
       <div className="tools">
         <label>
-          Batch scanner
+          {ui("Batch scanner")}{" "}
           <input
             type="search"
             value={code}
-            placeholder="Scan or type batch number"
+            placeholder={ui("Scan or type batch number")}
             onKeyDown={(e) => {
               if (e.key === "Enter") e.preventDefault();
             }}
@@ -102,7 +137,7 @@ export default function BatchTools({ onAdd }) {
           />
         </label>
         <label>
-          Barcode or QR photo
+          {ui("Barcode or QR photo")}{" "}
           <input
             type="file"
             accept="image/*"
@@ -112,66 +147,77 @@ export default function BatchTools({ onAdd }) {
         </label>
       </div>
       {code && !list.length && (
-        <p>No matching batch. The code must contain the batch number.</p>
+        <p>
+          {ui("No matching batch. The code must contain the batch number.")}
+        </p>
       )}
       {list.map((b) => (
         <p key={b._id}>
-          {data.drug(b.medicine)} · {b.status} ·{" "}
+          {data.drug(b.medicine)} · {ui(b.status)} ·{" "}
           {String(b.expiryDate).slice(0, 10)}
           {onAdd &&
             b.status === "available" &&
             data.meds.get(b.medicine)?.priceMinor > 0 && (
               <button type="button" onClick={() => onAdd(b)}>
-                Add to sale
+                {ui("Add to sale")}{" "}
               </button>
             )}
         </p>
       ))}
-      {msg && <p role="status">{msg}</p>}
-      {!onAdd && (
+      {msg && <p role="status">{ui(msg)}</p>}
+
+      {!onAdd && admin && (
         <details>
-          <summary>Reorder suggestions</summary>
-          <label>
-            Target units per medicine
-            <input
-              type="number"
-              min="0"
-              value={target}
-              onChange={(e) => goal(Number(e.target.value))}
-            />
-          </label>
-          <p>
-            Based on available units only. Check outstanding orders before
-            buying.
-          </p>
-          {error ||
-            plan.map(([id, n]) => (
-              <p key={id}>
-                {data.drug(id)} · Order {n}
-              </p>
-            ))}
-          {!error && !plan.length && "All targets met."}
+          <summary>
+            {ui("Reorder suggestions")} · {plan.length}
+          </summary>
+          <p>{ui("Minimum stock less available and ordered units")}</p>
+          {plan.map(([id, n]) => (
+            <p key={id}>
+              {data.drug(id)} · {n}{" "}
+              <button onClick={() => order(id, n)}>
+                {ui("New purchase order")}
+              </button>
+            </p>
+          ))}
+          {!plan.length && ui("All targets met.")}
         </details>
       )}
       {!onAdd && admin && (
         <details>
-          <summary>Bulk catalog import</summary>
+          <summary>{ui("Bulk catalog import")}</summary>
           <p>
-            Paste Excel cells without headings. Use name, strength, form,
-            manufacturer, category, price and optional HTTPS image URL in that
-            order. Up to 100 rows.
+            {ui(
+              "Paste Excel cells without headings. Use name, strength, form, manufacturer, category, price and optional HTTPS image URL in that order. Up to 100 rows.",
+            )}{" "}
           </p>
+          <label
+            className="inbox"
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              load(e.dataTransfer.files[0]);
+            }}
+          >
+            {ui("Drop Excel file here · prices in INR")}{" "}
+            <input
+              type="file"
+              accept=".xlsx"
+              disabled={busy}
+              onChange={(e) => load(e.target.files[0])}
+            />
+          </label>
           <textarea
-            aria-label="Medicine rows"
+            aria-label={ui("Medicine rows")}
             rows={5}
             disabled={busy}
             value={raw}
             onChange={(e) => edit(e.target.value)}
           />
-          {invalid ||
+          {ui(invalid) ||
             preview.map((m, i) => (
               <p key={i}>
-                {m.name} · {m.strength} · {(m.priceMinor / 100).toFixed(2)}
+                {m.name} · {m.strength} · {money(m.priceMinor)}
               </p>
             ))}
           <button
@@ -179,7 +225,7 @@ export default function BatchTools({ onAdd }) {
             disabled={!!invalid || !preview.length || busy}
             onClick={submit}
           >
-            {busy ? "Adding…" : "Confirm import"}
+            {ui(busy ? "Adding…" : "Confirm import")}
           </button>
         </details>
       )}

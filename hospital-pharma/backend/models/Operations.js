@@ -32,7 +32,12 @@ export const Website = model("Website", {
 });
 export const Sale = model("Sale", {
   reference: { type: String, unique: true },
+  invoiceNumber: { type: String, unique: true, sparse: true },
+  gstin: String,
+  licence: String,
   exchangeFor: String,
+  requestId: id,
+  interstate: Boolean,
   reminderDate: String,
   actor: id,
   patient: id,
@@ -56,6 +61,8 @@ export const Sale = model("Sale", {
     {
       batch: id,
       batchNumber: String,
+      hsn: String,
+      medicine: id,
       name: String,
       quantity: Number,
       priceMinor: Number,
@@ -131,3 +138,43 @@ export const nonempty = (s) =>
   s
     .partial()
     .refine((x) => Object.keys(x).length > 0, "Supply a field to update.");
+export const Expense = model("Expense", {
+  history: [
+    {
+      day: String,
+      category: String,
+      note: String,
+      amountMinor: Number,
+      actor: id,
+      at: Date,
+      reason: String,
+    },
+  ],
+  actor: id,
+  day: String,
+  category: String,
+  note: String,
+  amountMinor: Number,
+  reference: { type: String, unique: true },
+});
+export const Register = model("Register", {
+  actor: id,
+  active: { type: String, unique: true, sparse: true },
+  start: Date,
+  end: Date,
+  opening: Number,
+  counted: Number,
+  expected: Number,
+});
+export const Manufacturer = model("Manufacturer", {
+  name: { type: String, unique: true },
+  contact: String,
+  active: Boolean,
+});
+export const InvoiceSeries = model("InvoiceSeries", {
+  _id: String,
+  prefix: { type: String, default: "PH" },
+  last: { type: Number, default: 0 },
+  gstin: String,
+  licence: String,
+});

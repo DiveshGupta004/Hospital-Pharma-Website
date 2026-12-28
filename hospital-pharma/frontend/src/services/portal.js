@@ -1,8 +1,8 @@
 import { listData, medicineName } from "./listData.js";
 import { api } from "./api";
-export const currency = import.meta.env.VITE_CURRENCY || "USD";
+export const currency = "INR";
 export const money = (n, code = currency) =>
-  new Intl.NumberFormat("en", { style: "currency", currency: code }).format(
+  new Intl.NumberFormat("en-IN", { style: "currency", currency: code }).format(
     n / 100,
   );
 export const date = (v) =>
@@ -36,8 +36,9 @@ export async function load(page, admin, token) {
       "medicines",
       ...(admin ? ["dashboard", "sales/revenue"] : []),
     ],
-    medicines: ["medicines"],
+    medicines: ["medicines", "pharmacy/makers"],
     inventory: [
+      ...(admin ? ["work/orders"] : []),
       "medicines",
       "inventory/batches",
       "inventory/movements",
@@ -47,13 +48,16 @@ export async function load(page, admin, token) {
     ],
     suppliers: ["suppliers", "inventory/purchases", "medicines"],
     staff: ["staff"],
-    queue: ["care/queue"],
+    queue: ["care/queue", "medicines", "inventory/batches"],
     operations: admin
       ? ["work/shifts", "work/orders", "suppliers", "medicines"]
       : ["work/shifts"],
-    billing: ["medicines", "inventory/batches"],
-    sales: ["sales"],
+    billing: ["accounts/register", "medicines", "inventory/batches"],
+    sales: ["sales", ...(admin ? ["pharmacy/customers"] : [])],
     reports: [
+      "accounts/expenses",
+      "accounts/register",
+      "suppliers",
       "inventory/batches",
       "inventory/movements",
       "medicines",
@@ -64,20 +68,32 @@ export async function load(page, admin, token) {
       "sales",
     ],
     enquiries: ["enquiries"],
-    settings: ["content"],
+    settings: ["content", "pharmacy/series"],
   };
-  const direct = ["care/queue", "dashboard", "content", "inventory/alerts"];
+  const direct = [
+    "pharmacy/series",
+    "care/queue",
+    "dashboard",
+    "content",
+    "inventory/alerts",
+  ];
   const entries = await Promise.all(
     paths[page].map(async (path) => [
       path,
       direct.includes(path) || path.includes("?") || path === "sales/revenue"
         ? await api(path, null, token)
-        : await all(path, token),
+        : await all(path === "medicines" ? "medicines/catalog" : path, token),
     ]),
   );
   const data = Object.fromEntries(entries);
   if (page === "queue")
     data["care/queue"] = listData(data["care/queue"], "care/queue");
+  if (data["inventory/movements"])
+    data["inventory/movements"] = data["inventory/movements"].map((x) => ({
+      ...x,
+      batchId: x._id,
+      _id: x.movement._id,
+    }));
   data.meds = new Map(data.medicines?.map((m) => [m._id, m]));
   data.drug = (id) => medicineName(data.meds, id);
   return data;

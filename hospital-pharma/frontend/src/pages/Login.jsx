@@ -1,37 +1,49 @@
+import { ui } from "../services/labels";
+import { useState as useVisibility } from "react";
 import { ShieldCheck } from "lucide-react";
 import Page from "../components/Page";
 import SubmitForm from "../components/SubmitForm";
 import { useAuth } from "../context/AuthContext";
 export default function Login() {
+  const [visible, reveal] = useVisibility(false);
   const { login } = useAuth();
   return (
-    <Page title="Staff login">
+    <Page title={ui("Staff login")}>
       <div className="grid gap-9 md:grid-cols-2">
-        <SubmitForm action={login} label="Sign in">
+        <SubmitForm action={login} label={ui("Sign in")}>
           <label>
-            Email
+            {ui("Email")}{" "}
             <input type="email" name="email" autoComplete="username" required />
           </label>
           <label>
-            Password
+            {ui("Password")}{" "}
             <input
-              type="password"
+              type={visible ? "text" : "password"}
               name="password"
               autoComplete="current-password"
               minLength={12}
               required
             />
           </label>
+          <button
+            type="button"
+            className="link"
+            aria-pressed={visible}
+            onClick={() => reveal(!visible)}
+          >
+            {ui(visible ? "Hide" : "Show")} {ui("password")}{" "}
+          </button>
         </SubmitForm>
         <aside>
           <ShieldCheck />
-          <h3>Staff access</h3>
+          <h3>{ui("Staff access")}</h3>
           <p>
-            Use your administrator or pharmacist account. For password help,
-            contact your administrator.
+            {ui(
+              "Use your administrator or pharmacist account. For password help, contact your administrator.",
+            )}{" "}
           </p>
           <a className="link mt-5" href="#recovery">
-            Forgot your password?
+            {ui("Forgot your password?")}{" "}
           </a>
         </aside>
       </div>

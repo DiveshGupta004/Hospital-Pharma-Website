@@ -646,22 +646,22 @@
   white-space: nowrap;
 }
 @media (max-width: 680px) {
-  .portal .recentSales thead {
+  .portal .records thead {
     position: absolute;
     clip-path: inset(50%);
     height: 1px;
     overflow: hidden;
   }
-  .portal .recentSales table,
-  .portal .recentSales tbody,
-  .portal .recentSales tbody tr {
+  .portal .records table,
+  .portal .records tbody,
+  .portal .records tbody tr {
     display: block;
   }
-  .portal .recentSales tbody tr {
+  .portal .records tbody tr {
     padding: 12px 16px;
     border-bottom: 1px solid #eaf0f6;
   }
-  .portal .recentSales td {
+  .portal .records td {
     display: grid;
     grid-template-columns: 85px 1fr;
     align-items: center;
@@ -671,10 +671,124 @@
     max-width: none;
     border: none;
   }
-  .portal .recentSales td::before {
+  .portal .records td::before {
     content: attr(data-label);
     color: #536680;
     justify-self: start;
     font-weight: 600;
+  }
+}
+.portal .records .tools select {
+  width: auto;
+  max-width: 100%;
+}
+.portal .records td {
+  overflow-wrap: anywhere;
+}
+.portal .desk .plus .tools label {
+  min-width: 0;
+  max-width: 100%;
+}
+.portal :is(summary, button, a, input, select):focus-visible {
+  outline: 3px solid #4e91ff;
+  outline-offset: 3px;
+}
+.portal .desk .sheet {
+  min-width: 0;
+}
+.portal .desk > p[role="status"] {
+  min-height: 9rem;
+}
+@media (max-width: 850px) {
+  .portal .desk .tools {
+    flex-wrap: wrap;
+  }
+  .portal .tools > * {
+    max-width: 100%;
+  }
+  .portal .desk .duo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 680px) {
+  .portal .records table {
+    min-width: 0;
+    width: 100%;
+  }
+  .portal .records td {
+    white-space: normal;
+    grid-template-columns: minmax(68px, 30%) minmax(0, 1fr);
+    gap: 8px;
+  }
+  .portal .records .buttons {
+    flex-wrap: wrap;
+  }
+  .portal .records td > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .portal .records .tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal .desk button {
+    min-height: 38px;
+  }
+  .portal .cartline .row {
+    flex-wrap: wrap;
+  }
+}
+.portal .billJump {
+  display: flex;
+  position: sticky;
+  top: 76px;
+  z-index: 3;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 8px;
+  box-shadow: 0 6px 18px #102e5310;
+}
+.billJump strong {
+  margin-left: auto;
+  padding-inline: 8px;
+}
+#basket,
+#pricing,
+#quick {
+  scroll-margin-top: 175px;
+}
+.portal .plus summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding-block: 8px;
+}
+.portal .plus select,
+.portal .plus input {
+  max-width: 100%;
+  min-width: 0;
+}
+.portal dialog .note {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 850px) {
+  .portal .billJump {
+    top: 64px;
+  }
+  .portal .billJump button {
+    padding: 6px;
+    font-size: 12px;
+  }
+  .portal dialog {
+    max-width: 96vw;
+    max-height: 92dvh;
+    overflow: auto;
+  }
+  .portal dialog .note {
+    padding: 5px;
   }
 }

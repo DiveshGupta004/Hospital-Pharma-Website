@@ -1,8 +1,8 @@
+import { ui } from "../services/labels";
+import { allowed } from "../services/access";
 import PageBoundary from "../components/admin/PageBoundary";
 import Operations from "../pages/admin/Operations";
 import Queue from "../pages/admin/Queue";
-
-import Tools from "../pharmaPlus/Tools";
 
 import BatchTools from "../pharmaPlus/BatchTools";
 import "../pharmaPlus/theme.css";
@@ -32,7 +32,8 @@ export default function AdminLayout({ section, site, setSite, alerts }) {
     admin = session.staff.role === "admin";
   const [page, title] =
     links.find(
-      ([id, , , restricted]) => id === section && (admin || !restricted),
+      ([id, , , restricted]) =>
+        id === section && allowed(session.staff, id, restricted),
     ) || links[0];
   const View = {
     dashboard: admin ? Dashboard : Pharmacy,
@@ -83,7 +84,10 @@ export default function AdminLayout({ section, site, setSite, alerts }) {
     }
   }, [toast]);
   async function send(path, body, method) {
-    const result = await api(path, body, token, method);
+    const result = await api(path, body, token, method).catch((e) => {
+      notify(e.message);
+      throw e;
+    });
     if (path === "content") setSite(result);
     refresh();
     notify("Changes saved");
@@ -95,6 +99,7 @@ export default function AdminLayout({ section, site, setSite, alerts }) {
   return (
     <PortalContext.Provider
       value={{
+        can: (page) => allowed(session.staff, page),
         admin,
         token,
         open,
@@ -112,7 +117,7 @@ export default function AdminLayout({ section, site, setSite, alerts }) {
       >
         {mobile && (
           <button
-            aria-label="Close sidebar"
+            aria-label={ui("Close sidebar")}
             className="shade"
             onClick={() => drawer(false)}
           />
@@ -136,7 +141,7 @@ export default function AdminLayout({ section, site, setSite, alerts }) {
           <div className="desk">
             {error ? (
               <div role="alert">
-                {error} <button onClick={refresh}>Retry</button>
+                {ui(error)} <button onClick={refresh}>{ui("Retry")}</button>
               </div>
             ) : data?.page === page ? (
               <PageBoundary
@@ -147,20 +152,20 @@ export default function AdminLayout({ section, site, setSite, alerts }) {
                   refresh();
                 }}
               >
-                <Tools />
-
                 {page === "inventory" && <BatchTools />}
                 <View key={page + String(alerts)} alerts={alerts} />
               </PageBoundary>
             ) : (
-              <p role="status">Loading {title}…</p>
+              <p role="status">
+                {ui("Loading")} {ui(title)}…
+              </p>
             )}
           </div>
         </div>
         {dialog && <Modal config={dialog} close={() => open(null)} />}
         {toast && (
-          <div className="toast" role="status">
-            {toast}
+          <div className="toast" role="status" aria-live="polite">
+            {ui(toast)}
           </div>
         )}
       </div>

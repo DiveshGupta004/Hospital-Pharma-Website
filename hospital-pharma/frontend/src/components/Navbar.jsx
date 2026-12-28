@@ -1,18 +1,19 @@
 import { Menu, X, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "../context/AuthContext";
+import { switchLanguage, t } from "../services/language";
 import Logo from "./Logo";
 
 export default function Navbar({ site, page }) {
   const [menu, setMenu] = useState(false);
   const { session } = useAuth();
   const links = [
-    ["home", "Home"],
-    ["medicines", "Medicines"],
-    ["services", "Services"],
-    ["about", "About us"],
-    ["contact", "Contact"],
-    ["patient", "Patient portal"],
+    ["home", t("Home", "मुखपृष्ठ")],
+    ["medicines", t("Medicines", "दवाएँ")],
+    ["services", t("Services", "सेवाएँ")],
+    ["prescriptions", t("Prescriptions", "पर्चे")],
+    ["contact", t("Contact", "संपर्क")],
+    ["patient", t("Patient portal", "रोगी पोर्टल")],
   ];
   return (
     <header>
@@ -30,9 +31,14 @@ export default function Navbar({ site, page }) {
             </a>
           ))}
         </nav>
+        <button className="link" onClick={switchLanguage}>
+          {t("हिन्दी", "English")}
+        </button>
         <a className="staff" href="#staff">
           <UserRound size={18} />
-          {session ? "My overview" : "Staff login"}
+          {session
+            ? t("My overview", "मेरा खाता")
+            : t("Staff login", "स्टाफ लॉगिन")}
         </a>
         <button
           className="hamb"

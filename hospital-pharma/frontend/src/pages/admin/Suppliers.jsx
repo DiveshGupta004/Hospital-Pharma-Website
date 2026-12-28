@@ -1,3 +1,4 @@
+import { ui } from "../../services/labels";
 import { useState } from "react";
 import { usePortal } from "../../context/PortalContext";
 import Heading from "../../components/admin/Heading";
@@ -24,9 +25,9 @@ export default function Suppliers() {
   }
   return (
     <>
-      <Heading title="Suppliers">
+      <Heading title={ui("Suppliers")}>
         <button className="primary" onClick={() => edit()}>
-          Add supplier
+          {ui("Add supplier")}{" "}
         </button>
       </Heading>
       <Tabs
@@ -47,7 +48,7 @@ export default function Suppliers() {
               "Actions",
               (r) => (
                 <div className="buttons">
-                  <button onClick={() => edit(r)}>Edit</button>
+                  <button onClick={() => edit(r)}>{ui("Edit")}</button>
                   <button
                     className="warn"
                     onClick={() =>
@@ -59,7 +60,7 @@ export default function Suppliers() {
                       )
                     }
                   >
-                    Archive
+                    {ui("Archive")}{" "}
                   </button>
                 </div>
               ),

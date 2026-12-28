@@ -1,3 +1,4 @@
+import { ui } from "../../services/labels";
 import { useState } from "react";
 import { usePortal } from "../../context/PortalContext";
 import Insights from "../../pharmaPlus/Insights";
@@ -13,24 +14,32 @@ export default function Reports() {
   const daily = data["sales/revenue"].items;
   const refunds = data.sales
     .flatMap((s) =>
-      s.refunds.map((r) => ({ ...r, currency: s.currency, bill: s.reference })),
+      s.refunds.map((r) => ({
+        ...r,
+        currency: s.currency,
+        bill: s.invoiceNumber || s.reference,
+      })),
     )
     .sort((a, b) => b.at.localeCompare(a.at));
   return (
     <>
       <Heading
-        title="Reports"
-        subtitle="Revenue is grouped by UTC date and currency."
+        title={ui("Reports")}
+        subtitle={ui("Revenue is grouped by UTC date and currency.")}
       />
       <Insights />
       <Closing />
       <div className="duo">
         <RevenueChart items={daily} />
         <div className="sheet padded">
-          <h2>Inventory at cost</h2>
+          <h2>{ui("Inventory at cost")}</h2>
           <h1>{money(data.dashboard.valueMinor)}</h1>
-          <p>{data.dashboard.available} available units</p>
-          <p>{data.dashboard.unpricedUnits} units without a recorded cost</p>
+          <p>
+            {data.dashboard.available} {ui("available units")}
+          </p>
+          <p>
+            {data.dashboard.unpricedUnits} {ui("units without a recorded cost")}
+          </p>
         </div>
       </div>
       <Tabs

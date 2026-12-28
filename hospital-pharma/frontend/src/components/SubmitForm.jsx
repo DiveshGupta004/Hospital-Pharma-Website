@@ -1,3 +1,4 @@
+import { ui } from "../services/labels";
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 export default function SubmitForm({ action, label, children, success }) {
@@ -18,7 +19,7 @@ export default function SubmitForm({ action, label, children, success }) {
     <form className="panel" onSubmit={submit}>
       {children}
       <button disabled={status === "Sending…"} className="btn">
-        {label}
+        {ui(label)}
         <ArrowRight size={17} />
       </button>
       <p role="status">{status}</p>

@@ -1,3 +1,4 @@
+import { t } from "../services/language";
 import {
   ArrowRight,
   Pill,
@@ -10,29 +11,38 @@ export default function Services({ site }) {
   const cards = [
     [
       Pill,
-      "Medicine catalog",
-      "Search by name and check the strength and form.",
+      t("Medicine catalog", "दवा सूची"),
+      t(
+        "Search by name and check the strength and form.",
+        "नाम से दवा खोजें और उसकी मात्रा और रूप देखें।",
+      ),
       "medicines",
     ],
     [
       ClipboardList,
-      "Prescription support",
-      "Learn what to bring when collecting a prescription.",
+      t("Prescription support", "पर्चे से जुड़ी सहायता"),
+      t(
+        "Learn what to bring when collecting a prescription.",
+        "जानें कि दवा लेने के लिए क्या लाना है।",
+      ),
       "prescriptions",
     ],
     [
       MessageCircle,
-      "Ask a pharmacist",
-      "Send a general enquiry to our pharmacy team.",
+      t("Ask a pharmacist", "फार्मासिस्ट से पूछें"),
+      t(
+        "Send a general enquiry to our pharmacy team.",
+        "फार्मेसी की टीम को अपना सवाल भेजें।",
+      ),
       "contact",
     ],
   ];
   return (
     <section className="wrap section" id="services">
       <div className="line">
-        <h2>Pharmacy services</h2>
+        <h2>{t("Pharmacy services", "फार्मेसी सेवाएँ")}</h2>
         <a href="#about">
-          About our pharmacy <ArrowRight size={18} />
+          {t("About our pharmacy", "हमारी फार्मेसी")} <ArrowRight size={18} />
         </a>
       </div>
       <div className="grid gap-5 md:grid-cols-3">

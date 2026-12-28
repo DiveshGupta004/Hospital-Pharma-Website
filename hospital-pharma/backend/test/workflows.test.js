@@ -391,4 +391,68 @@ test("patient boundaries, receipts, shifts, tax, settlement and proportional ref
   assert.equal(next.payments.length, 2);
   await call("POST", "sales", { ...replacement, reference: "exchange2" }, 409);
   assert.equal((await Batch.findById(batch.id)).quantity, 6);
+  const ready = "care/queue/" + id + "/ready";
+  await call("POST", ready, { lines: [{ medicine, quantity: 1 }] });
+  await call("POST", ready, { lines: [{ medicine, quantity: 1 }] }, 404);
+  const rxBill = {
+    patient: a.id,
+    requestId: id,
+    reference: "RX01",
+    interstate: true,
+    items: [{ batchId: batch.id, quantity: 1, gstBps: 500 }],
+  };
+  await call(
+    "POST",
+    "sales",
+    { ...rxBill, items: [{ batchId: batch.id, quantity: 2 }] },
+    409,
+  );
+  const dispensed = await call("POST", "sales", rxBill, 201);
+  await call("POST", "sales", { ...rxBill, reference: "RX02" }, 409);
+  assert.equal(
+    (await call("GET", "care/queue")).find((r) => r._id === id).status,
+    "Dispensed",
+  );
+  const drawer = await call("POST", "accounts/register", { opening: 200 }, 201);
+  const paymentPath = "sales/" + dispensed._id + "/payments";
+  await call("POST", paymentPath, {
+    amountMinor: 41,
+    method: "Cash",
+    reference: "A",
+  });
+  await call(
+    "POST",
+    paymentPath,
+    { amountMinor: 61, method: "Cash", reference: "B" },
+    400,
+  );
+  assert.equal(
+    (
+      await call("POST", "accounts/register/" + drawer._id + "/close", {
+        counted: 241,
+      })
+    ).expected,
+    241,
+  );
+  const ret = "inventory/batches/" + batch.id + "/return",
+    payload = { quantity: 1, reason: "Damaged", reference: "RET1" };
+  await call("POST", ret, payload);
+  await call("POST", ret, payload, 409);
+  assert.equal((await Batch.findById(batch.id)).quantity, 4);
+  await call(
+    "POST",
+    "accounts/expenses",
+    {
+      day: day(),
+      amountMinor: 2000,
+      category: "Rent",
+      note: "Demo",
+      reference: crypto.randomUUID(),
+    },
+    201,
+  );
+  assert.equal(
+    (await call("GET", "accounts/expenses")).items[0].amountMinor,
+    2000,
+  );
 });

@@ -3,6 +3,7 @@ import { requireStaff, requireAdmin } from "../middleware/auth.js";
 import * as c from "../controllers/medicines.js";
 const router = Router();
 import { permission } from "../middleware/auth.js";
+router.get("/catalog", requireStaff, c.listMedicines);
 router.get("/", c.listMedicines);
 router.get("/categories", c.categories);
 router.get("/:id", c.one);

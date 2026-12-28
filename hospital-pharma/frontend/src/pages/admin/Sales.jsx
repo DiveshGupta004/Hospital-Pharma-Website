@@ -1,10 +1,13 @@
+import { Customers } from "../../pharmaPlus/Directory.jsx";
+import { ui } from "../../services/labels";
+import { replaceSale } from "../../services/exchange";
 import { usePortal } from "../../context/PortalContext";
 import Heading from "../../components/admin/Heading";
 import Invoice from "../../components/admin/Invoice";
 import DataTable from "../../components/admin/DataTable";
 import { money, date, ref, net } from "../../services/portal";
 export default function Sales() {
-  const { data, admin, open, send } = usePortal();
+  const { data, admin, can, open, send } = usePortal();
   function due(s) {
     return net(s) - (s.payments || []).reduce((n, p) => n + p.amountMinor, 0);
   }
@@ -13,8 +16,19 @@ export default function Sales() {
     open({
       title: due(s) > 0 ? "Record payment" : "Record refund paid",
       body:
-        "Confirm external transfer of " + money(Math.abs(due(s)), s.currency),
+        ui("Outstanding balance") + " · " + money(Math.abs(due(s)), s.currency),
       fields: [
+        ...(due(s) > 0
+          ? [
+              [
+                "amountMinor",
+                "Amount · blank for full balance",
+                "money",
+                true,
+                { min: 0.01, max: due(s) / 100 },
+              ],
+            ]
+          : []),
         ["method", "Method", ["Cash", "Card", "UPI"].map((x) => [x, x])],
       ],
       submit: (d) => send("sales/" + s._id + "/payments", { ...d, reference }),
@@ -25,11 +39,12 @@ export default function Sales() {
       title: "Sale details",
       body: (
         <>
-          <strong>{s.reference}</strong>
+          <strong>{s.invoiceNumber || s.reference}</strong>
           {s.items.map((i) => (
             <p key={i.batch}>
               {i.name} · {i.batchNumber} · {i.quantity} ×{" "}
-              {money(i.priceMinor, s.currency)} · {i.returned} returned
+              {money(i.priceMinor, s.currency)} · {i.returned}{" "}
+              {ui("returned")}{" "}
             </p>
           ))}
           {s.refunds.map((r) => (
@@ -39,10 +54,12 @@ export default function Sales() {
           ))}
           {s.payments?.map((p) => (
             <p key={p._id}>
-              {date(p.at)} · {p.method} · {money(p.amountMinor, s.currency)}
+              {date(p.at)} · {ui(p.method)} · {money(p.amountMinor, s.currency)}
             </p>
           ))}
-          <h3>Net {money(net(s), s.currency)}</h3>
+          <h3>
+            {ui("Net")} {money(net(s), s.currency)}
+          </h3>
         </>
       ),
     });
@@ -75,31 +92,48 @@ export default function Sales() {
   }
   return (
     <>
-      <Heading title="Sales history">
-        <a className="primary" href="#staff/billing">
-          New sale
-        </a>
+      {" "}
+      <Customers />
+      <Heading title={ui("Sales history")}>
+        {can("billing") && (
+          <a className="primary" href="#staff/billing">
+            {ui("New sale")}{" "}
+          </a>
+        )}
       </Heading>
       <DataTable
         rows={data.sales}
         search={(s) =>
+          (s.invoiceNumber || "") +
+          " " +
           s.reference +
+          " " +
+          (s.patient || "") +
           " " +
           s.items.map((i) => i.name + " " + i.batchNumber).join(" ")
         }
         columns={[
           [
             "Invoice",
-            (s) => <button onClick={() => details(s)}>{s.reference}</button>,
+            (s) => (
+              <>
+                <button onClick={() => details(s)}>
+                  {s.invoiceNumber || s.reference}
+                </button>
+                <small>{s.patient}</small>
+              </>
+            ),
           ],
-          ["Date", (s) => date(s.createdAt)],
-          ["Gross", (s) => money(s.totalMinor, s.currency)],
+          ["Date", (s) => date(s.createdAt), "createdAt"],
+          ["Gross", (s) => money(s.totalMinor, s.currency), "totalMinor"],
           [
             "Payment",
             (s) =>
-              due(s) ? (
+              !can("billing") ? (
+                money(due(s), s.currency)
+              ) : due(s) ? (
                 <button onClick={() => settle(s)}>
-                  {due(s) > 0 ? "Collect " : "Refund "}
+                  {ui(due(s) > 0 ? "Collect " : "Refund ")}
                   {money(Math.abs(due(s)), s.currency)}
                 </button>
               ) : (
@@ -112,8 +146,26 @@ export default function Sales() {
             (s) => (
               <div className="buttons">
                 <Invoice sale={s} />
+                {s.exchangeFor && (
+                  <small>
+                    {ui("Replacement for")} {s.exchangeFor}
+                  </small>
+                )}
+                {admin &&
+                  s.currency === "INR" &&
+                  s.refunds.map((r, i) =>
+                    r.replacement ? (
+                      <small key={i}>
+                        {ui("Return")} {i + 1} {ui("exchanged")}
+                      </small>
+                    ) : (
+                      <button key={i} onClick={() => replaceSale(s, r)}>
+                        {ui("Exchange return")} {i + 1}
+                      </button>
+                    ),
+                  )}
                 {admin && s.items.some((i) => i.quantity > i.returned) && (
-                  <button onClick={() => refund(s)}>Return</button>
+                  <button onClick={() => refund(s)}>{ui("Return")}</button>
                 )}
               </div>
             ),

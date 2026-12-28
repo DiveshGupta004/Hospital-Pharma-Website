@@ -1,60 +1,36 @@
+import { t } from "../services/language";
 export default function VisitorInfo({ site }) {
   return (
     <section className="wrap section care">
+      <div className="flex flex-wrap gap-6 mb-6">
+        <a className="link" href="#categories">
+          {t("Medicine categories", "दवा श्रेणियाँ")} →
+        </a>
+        <a className="link" href="#prescriptions">
+          {t("Prescription pickup", "दवा कैसे लें")} →
+        </a>
+        <a className="link" href="#contact">
+          {t("Ask a pharmacist", "फार्मासिस्ट से पूछें")} →
+        </a>
+      </div>
       <div className="portalBanner">
         <div>
-          <small>PATIENT SERVICES</small>
-          <h2>Keep track of your care</h2>
+          <small>{t("PATIENT SERVICES", "रोगी सेवाएँ")}</small>
+          <h2>{t("Manage your prescriptions", "अपने पर्चे और दवाएँ देखें")}</h2>
           <p>
-            Submit a prescription for review, request a refill or download an
-            invoice.
+            {t(
+              "Submit a prescription for review, request a refill or download an invoice.",
+              "पर्चा भेजें, दवा फिर से माँगें या बिल डाउनलोड करें।",
+            )}
           </p>
         </div>
         <a className="btn" href="#patient">
-          My pharmacy →
+          {t("My pharmacy", "मेरी फार्मेसी")} →
         </a>
       </div>
-      {site.profiles?.length > 0 && (
-        <>
-          <h2>Meet the team</h2>
-          <div className="careGrid">
-            {site.profiles.map((p, i) => (
-              <article key={i} className="card">
-                {p.imageUrl && (
-                  <img
-                    referrerPolicy="no-referrer"
-                    src={p.imageUrl}
-                    className="size-20 rounded-full object-cover"
-                    alt=""
-                  />
-                )}
-                <h3>{p.name}</h3>
-                {p.title}
-              </article>
-            ))}
-          </div>
-        </>
-      )}
-      {site.gallery?.length > 0 && (
-        <>
-          <h2>Inside the hospital</h2>
-          <div className="careGrid">
-            {site.gallery.map((src, i) => (
-              <img
-                alt={"Hospital gallery " + (i + 1)}
-                className="w-full h-56 object-cover rounded-xl"
-                key={i}
-                loading="lazy"
-                referrerPolicy="no-referrer"
-                src={src}
-              />
-            ))}
-          </div>
-        </>
-      )}
       {site.testimonials?.length > 0 && (
         <>
-          <h2>Patient feedback</h2>
+          <h2>{t("Patient feedback", "रोगियों की राय")}</h2>
           {site.testimonials.map((x, i) => (
             <blockquote key={i} className="card">
               {x}
@@ -64,19 +40,28 @@ export default function VisitorInfo({ site }) {
       )}
       <div className="careGrid">
         <div>
-          <h2>Common questions</h2>
+          <h2>{t("Common questions", "आम सवाल")}</h2>
           {[
             [
-              "How can I request a refill?",
-              "Open the patient portal, find your purchase, and select Request refill. The pharmacy will review it before dispensing.",
+              t("How can I request a refill?", "दवा फिर कैसे माँगें?"),
+              t(
+                "Open the patient portal, find your purchase, and select Request refill. The pharmacy will review it before dispensing.",
+                "रोगी पोर्टल में अपनी खरीद पर Request refill चुनें। दवा देने से पहले फार्मेसी जाँच करेगी।",
+              ),
             ],
             [
-              "Is a medicine available today?",
-              "Open a medicine to check the latest stock indicator. Contact the pharmacy to confirm before travelling.",
+              t("Is a medicine available today?", "क्या दवा आज उपलब्ध है?"),
+              t(
+                "Open a medicine to check the latest stock indicator. Contact the pharmacy to confirm before travelling.",
+                "दवा का पेज देखें और आने से पहले फार्मेसी से पुष्टि करें।",
+              ),
             ],
             [
-              "How do I get a copy of my invoice?",
-              "Show your patient ID at checkout. Linked purchases appear in your portal with a PDF download.",
+              t("How do I get a copy of my invoice?", "बिल की प्रति कैसे मिलेगी?"),
+              t(
+                "Show your patient ID at checkout. Linked purchases appear in your portal with a PDF download.",
+                "खरीदते समय रोगी आईडी दिखाएँ। पोर्टल में बिल का पीडीएफ डाउनलोड कर सकते हैं।",
+              ),
             ],
           ].map(([q, a]) => (
             <details key={q}>
@@ -86,7 +71,7 @@ export default function VisitorInfo({ site }) {
           ))}
         </div>
         <aside className="card">
-          <h3>Visiting the pharmacy</h3>
+          <h3>{t("Visiting the pharmacy", "फार्मेसी का पता")}</h3>
           <p>{site.hours}</p>
           {site.address ? (
             <a
@@ -98,22 +83,24 @@ export default function VisitorInfo({ site }) {
               target="_blank"
               rel="noreferrer"
             >
-              {site.address} · Open Google Maps ↗
+              {site.address} · {t("Open Google Maps", "गूगल मैप्स खोलें")} ↗
             </a>
           ) : (
             <a className="link" href="#contact">
-              Contact the pharmacy →
+              {t("Contact the pharmacy", "फार्मेसी से संपर्क करें")} →
             </a>
           )}
-          <h3 className="mt-6">Emergency help</h3>
+          <h3 className="mt-6">{t("Emergency help", "आपातकालीन सहायता")}</h3>
           {site.emergency && (
             <a className="link" href={"tel:" + site.emergency}>
               {site.emergency}
             </a>
           )}
           <p>
-            For a medical emergency, call local emergency services immediately.
-            Portal requests are not monitored for urgent care.
+            {t(
+              "For a medical emergency, call local emergency services immediately. Portal requests are not monitored for urgent care.",
+              "आपात स्थिति में तुरंत स्थानीय आपातकालीन सेवा को कॉल करें। पोर्टल अनुरोधों पर तत्काल कार्रवाई नहीं होती।",
+            )}
           </p>
         </aside>
       </div>

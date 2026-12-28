@@ -11,10 +11,17 @@ import Contact from "./pages/Contact";
 import Staff from "./pages/Staff";
 import Recovery from "./pages/Recovery";
 import "./App.css";
+import Explore from "./pages/Explore";
+import { t, hindi } from "./services/language";
 
 function CurrentPage({ page, query, site }) {
   if (page.startsWith("product/")) return <Product id={page.split("/")[1]} />;
   switch (page) {
+    case "team":
+    case "gallery":
+    case "categories":
+      return <Explore page={page} site={site} />;
+    case "category":
     case "medicines":
       return <Catalog query={query} />;
     case "patient":
@@ -22,13 +29,24 @@ function CurrentPage({ page, query, site }) {
     case "about":
       return <About site={site} />;
     case "prescriptions":
-      return <Prescriptions />;
+      return <Prescriptions site={site} />;
     case "contact":
       return <Contact site={site} />;
     case "recovery":
       return <Recovery />;
-    default:
+    case "home":
+    case "services":
       return <Home site={site} />;
+    default:
+      return (
+        <section className="wrap section">
+          <h1>404</h1>
+          <h2>{t("Page not found", "पेज नहीं मिला")}</h2>
+          <a href="#home" className="btn">
+            {t("Go home", "मुखपृष्ठ")}
+          </a>
+        </section>
+      );
   }
 }
 export default function App() {
@@ -52,6 +70,9 @@ export default function App() {
     if (page === "services")
       document.getElementById("services")?.scrollIntoView();
   }, [page]);
+  useEffect(() => {
+    document.documentElement.lang = hindi ? "hi" : "en";
+  }, [staffPage]);
   if (staffPage)
     return (
       <Staff

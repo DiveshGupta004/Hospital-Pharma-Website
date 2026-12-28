@@ -1,3 +1,4 @@
+import { ui } from "../../services/labels";
 import { Pill, Boxes, Wallet, Mail, Plus } from "lucide-react";
 import { usePortal } from "../../context/PortalContext";
 import { money, date } from "../../services/portal";
@@ -12,7 +13,7 @@ export default function Dashboard() {
   return (
     <>
       <Heading
-        title="Pharmacy overview"
+        title={ui("Pharmacy overview")}
         subtitle={
           date(Date.now()) +
           " · " +
@@ -24,7 +25,7 @@ export default function Dashboard() {
       >
         <a className="primary" href="#staff/billing">
           <Plus />
-          New sale
+          {ui("New sale")}{" "}
         </a>
       </Heading>
       <div className="stats">

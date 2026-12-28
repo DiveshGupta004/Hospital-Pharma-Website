@@ -8,9 +8,24 @@ const batchSchema = new mongoose.Schema(
     costMinor: Number,
     reference: String,
     received: Number,
+    recalled: Boolean,
+    recallReason: String,
     movements: [
       {
+        settlement: {
+          type: new mongoose.Schema(
+            {
+              amountMinor: Number,
+              order: mongoose.Schema.Types.ObjectId,
+              reference: String,
+              actor: mongoose.Schema.Types.ObjectId,
+              at: Date,
+            },
+            { _id: false },
+          ),
+        },
         kind: String,
+        reference: String,
         change: Number,
         reason: String,
         actor: mongoose.Schema.Types.ObjectId,

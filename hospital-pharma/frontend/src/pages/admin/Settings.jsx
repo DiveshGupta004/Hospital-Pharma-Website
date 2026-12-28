@@ -1,3 +1,6 @@
+import { Series } from "../../pharmaPlus/Directory.jsx";
+import { ui } from "../../services/labels";
+import { upload } from "../../services/files";
 import { useState } from "react";
 import { usePortal } from "../../context/PortalContext";
 import Heading from "../../components/admin/Heading";
@@ -5,6 +8,8 @@ export default function Settings() {
   const {
       data: { content },
       send,
+      token,
+      notify,
     } = usePortal(),
     [profiles, set] = useState(content.profiles || []),
     [error, fail] = useState(""),
@@ -35,22 +40,39 @@ export default function Settings() {
   }
   return (
     <>
+      {" "}
+      <Series />
       <Heading
-        title="Website settings"
-        subtitle="Published information is visible on the public website."
+        title={ui("Website settings")}
+        subtitle={ui("Published information is visible on the public website.")}
       />
+      <label className="sheet padded">
+        {ui("Pharmacy logo · PNG, JPEG or WebP")}{" "}
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={async (e) => {
+            try {
+              await upload("care/logo", e.target.files[0], token);
+              location.reload();
+            } catch (err) {
+              notify(err.message);
+            }
+          }}
+        />
+      </label>
       <form className="sheet padded" onSubmit={save}>
         <div className="fields">
           {[
-            ["hospital", "Hospital name"],
-            ["hours", "Opening hours"],
+            ["hospital", "Pharmacy name"],
+            ["hours", "Pharmacy opening hours"],
             ["email", "Email"],
-            ["phone", "Phone"],
-            ["address", "Address"],
+            ["phone", "Pharmacy phone"],
+            ["address", "Pharmacy pickup address"],
             ["emergency", "Emergency phone"],
           ].map(([name, label]) => (
             <label key={name}>
-              {label}
+              {ui(label)}
               <input
                 name={name}
                 defaultValue={content[name]}
@@ -61,12 +83,14 @@ export default function Settings() {
           ))}
           {["services", "announcements", "gallery", "testimonials"].map((k) => (
             <label className="capitalize" key={k}>
-              {k === "gallery"
-                ? "Gallery · public HTTPS photo URLs"
-                : k === "testimonials"
-                  ? "Testimonials · approved quotes only"
-                  : k}{" "}
-              (one per line)
+              {ui(
+                k === "gallery"
+                  ? "Pharmacy photos · public HTTPS URLs"
+                  : k === "testimonials"
+                    ? "Testimonials · approved quotes only"
+                    : k,
+              )}{" "}
+              {ui("(one per line)")}{" "}
               <textarea
                 rows="4"
                 name={k}
@@ -76,9 +100,9 @@ export default function Settings() {
           ))}
         </div>
         <div className="row my-5">
-          <h2>Public profiles</h2>
+          <h2>{ui("Public pharmacy team profiles")}</h2>
           <button type="button" onClick={() => set([...profiles, {}])}>
-            Add profile
+            {ui("Add pharmacy team member")}{" "}
           </button>
         </div>
         {profiles.map((p, i) => (
@@ -89,7 +113,7 @@ export default function Settings() {
               ["imageUrl", "Image URL (HTTPS)"],
             ].map(([k, l]) => (
               <label key={k}>
-                {l}
+                {ui(l)}
                 <input
                   type={k === "imageUrl" ? "url" : "text"}
                   required={k !== "imageUrl"}
@@ -109,13 +133,13 @@ export default function Settings() {
               type="button"
               onClick={() => set(profiles.filter((_, j) => j !== i))}
             >
-              Remove profile
+              {ui("Remove profile")}{" "}
             </button>
           </div>
         ))}
-        {error && <p role="alert">{error}</p>}
+        {error && <p role="alert">{ui(error)}</p>}
         <button className="primary mt-5" disabled={busy}>
-          Publish changes
+          {ui("Publish changes")}{" "}
         </button>
       </form>
     </>

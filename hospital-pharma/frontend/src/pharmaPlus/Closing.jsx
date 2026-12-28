@@ -1,3 +1,4 @@
+import { ui } from "../services/labels";
 import { useState } from "react";
 import { usePortal } from "../context/PortalContext";
 import { money, today, currency } from "../services/portal";
@@ -29,7 +30,7 @@ export default function Closing() {
     else disposed -= x.movement.change * batch.costMinor;
   }
   for (const o of data["work/orders"])
-    for (const p of o.payments) if (onDay(p.at)) paid += p.amount;
+    for (const p of o.payments) if (!p.credit && onDay(p.at)) paid += p.amount;
   for (const s of data.sales) {
     if (s.currency !== currency) continue;
     if (onDay(s.createdAt)) {
@@ -54,14 +55,25 @@ export default function Closing() {
       returned.set(r.batch, n + r.quantity);
     }
   }
+  const recorded = data["accounts/expenses"]
+    .filter((e) => e.day === day)
+    .reduce((n, e) => n + e.amountMinor, 0);
   const result =
-    sales - refund - tax - cost - disposed - Math.round(Number(expenses) * 100);
+    sales -
+    refund -
+    tax -
+    cost -
+    recorded -
+    disposed -
+    Math.round(Number(expenses) * 100);
   return (
     <section className="plus sheet padded">
       <div className="tools">
-        <h2>Daily closing · {currency}</h2>
+        <h2>
+          {ui("Daily closing ·")} {currency}
+        </h2>
         <label>
-          UTC date
+          {ui("UTC date")}{" "}
           <input
             type="date"
             value={day}
@@ -69,7 +81,7 @@ export default function Closing() {
           />
         </label>
         <label>
-          Other expenses (preview)
+          {ui("Extra expense simulation")}{" "}
           <input
             type="number"
             min="0"
@@ -85,11 +97,12 @@ export default function Closing() {
           GST: tax,
           "Goods sold": cost,
           "Disposal cost": disposed,
+          "Recorded expenses": recorded,
           ...receipts,
           "Supplier payments": paid,
         }).map(([name, n]) => (
           <div key={name}>
-            {name}
+            {ui(name)}
             <strong>{money(n)}</strong>
           </div>
         ))}
@@ -105,23 +118,29 @@ export default function Closing() {
             : "Check expenses"}
       </h3>
       <p>
-        Payments are net of cash, UPI or card refunds. Returned goods stay
-        written off. Supplier payments are shown separately from cost of goods
-        sold.
+        {ui(
+          "Payments are net of cash, UPI or card refunds. Returned goods stay written off. Supplier payments are shown separately from cost of goods sold.",
+        )}{" "}
       </p>
       <details>
-        <summary>Expired stock now · {expired.length}</summary>
+        <summary>
+          {ui("Expired stock now ·")} {expired.length}
+        </summary>
         {expired.map((b) => (
           <p key={b._id}>
-            {data.drug(b.medicine)} · {b.batchNumber} · {b.quantity} units
+            {data.drug(b.medicine)} · {b.batchNumber} · {b.quantity}{" "}
+            {ui("units")}{" "}
           </p>
         ))}
       </details>
       <details>
-        <summary>Disposals on selected date · {disposal.length}</summary>
+        <summary>
+          {ui("Disposals on selected date ·")} {disposal.length}
+        </summary>
         {disposal.map((x) => (
           <p key={x.movement._id}>
-            {x.batchNumber} · {-x.movement.change} units · {x.movement.reason}
+            {x.batchNumber} · {-x.movement.change} {ui("units ·")}{" "}
+            {x.movement.reason}
           </p>
         ))}
       </details>

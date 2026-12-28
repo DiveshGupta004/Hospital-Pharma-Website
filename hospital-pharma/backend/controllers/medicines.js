@@ -10,6 +10,12 @@ const details = z.strictObject({
   form: text(50),
   manufacturer: text(120),
   category: text(80).optional(),
+  rack: text(40).optional(),
+  shelf: text(40).optional(),
+  hsn: z
+    .string()
+    .regex(/^(?:[0-9]{4}|[0-9]{6}|[0-9]{8})$/)
+    .optional(),
   description: text(1500).optional(),
   imageUrl: imageUrl.optional(),
   priceMinor: money.optional(),
@@ -46,7 +52,7 @@ export async function listMedicines(req, res) {
   if (minPrice !== undefined || maxPrice !== undefined)
     filter.priceMinor = { $gte: minPrice ?? 0, $lte: maxPrice ?? 100000000 };
   const items = await Medicine.find(filter)
-    .select(fields)
+    .select(req.staff ? fields + " rack shelf hsn lowStock" : fields)
     .sort({ name: 1, _id: 1 })
     .skip((page - 1) * limit)
     .limit(limit);
@@ -55,6 +61,7 @@ export async function listMedicines(req, res) {
 export async function one(req, res) {
   const available = Boolean(
     await Batch.exists({
+      recalled: { $ne: true },
       medicine: objectId.parse(req.params.id),
       quantity: { $gt: 0 },
       expiryDate: { $gte: new Date().toISOString().slice(0, 10) },

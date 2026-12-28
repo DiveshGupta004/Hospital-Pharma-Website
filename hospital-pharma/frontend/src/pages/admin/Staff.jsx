@@ -1,3 +1,4 @@
+import { ui } from "../../services/labels";
 import { useState } from "react";
 import { usePortal } from "../../context/PortalContext";
 import Heading from "../../components/admin/Heading";
@@ -28,17 +29,17 @@ export default function Staff() {
   return (
     <>
       <Heading
-        title="Staff"
-        subtitle="Manage pharmacist access and password requests."
+        title={ui("Staff")}
+        subtitle={ui("Manage pharmacist access and password requests.")}
       >
         <button className="primary" onClick={() => edit()}>
-          Add pharmacist
+          {ui("Add pharmacist")}{" "}
         </button>
       </Heading>
       {code && (
         <div className="sheet padded">
-          Share privately within 15 minutes. <code>{code}</code>{" "}
-          <button onClick={() => setCode("")}>Dismiss</button>
+          {ui("Share privately within 15 minutes.")} <code>{code}</code>{" "}
+          <button onClick={() => setCode("")}>{ui("Dismiss")}</button>
         </div>
       )}
       <DataTable
@@ -59,7 +60,7 @@ export default function Staff() {
             "Permissions",
             (r) =>
               r.role === "admin"
-                ? "All"
+                ? ui("All")
                 : [
                     ["canBill", "Billing"],
                     ["canStock", "Stock"],
@@ -79,7 +80,7 @@ export default function Staff() {
                           )
                         }
                       />
-                      {l}
+                      {ui(l)}
                     </label>
                   )),
           ],
@@ -87,7 +88,7 @@ export default function Staff() {
             "Status",
             (r) => (
               <span className={"badge " + (!r.active ? "bad" : "")}>
-                {r.active ? "Active" : "Inactive"}
+                {ui(r.active ? "Active" : "Inactive")}
               </span>
             ),
           ],
@@ -98,7 +99,7 @@ export default function Staff() {
                 "—"
               ) : (
                 <div className="buttons">
-                  <button onClick={() => edit(r)}>Edit</button>
+                  <button onClick={() => edit(r)}>{ui("Edit")}</button>
                   <button
                     onClick={() =>
                       confirm(
@@ -113,7 +114,7 @@ export default function Staff() {
                       )
                     }
                   >
-                    {r.active ? "Deactivate" : "Activate"}
+                    {ui(r.active ? "Deactivate" : "Activate")}
                   </button>
                   {r.resetRequestedAt && r.active && (
                     <button
@@ -129,7 +130,7 @@ export default function Staff() {
                         )
                       }
                     >
-                      Issue reset code
+                      {ui("Issue reset code")}{" "}
                     </button>
                   )}
                 </div>

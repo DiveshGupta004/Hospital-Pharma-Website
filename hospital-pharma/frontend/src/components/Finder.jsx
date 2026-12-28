@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../services/api";
+import { t as tr } from "../services/language";
+import { money } from "../services/portal";
 import { Search } from "lucide-react";
 import { navigate } from "../services/navigation";
 
@@ -37,22 +39,36 @@ export default function Finder({ initial = "" }) {
         maxLength="80"
         aria-label="Search medicines"
         name="q"
-        list="suggestions"
+        autoComplete="off"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") show([]);
+        }}
         onChange={(e) => {
           set(e.target.value);
           show([]);
         }}
         defaultValue={initial}
-        placeholder="Search for a medicine..."
+        placeholder={tr("Search for a medicine...", "दवा खोजें...")}
       />
-      <datalist id="suggestions">
-        {items.map((m) => (
-          <option key={m._id} value={m.name}>
-            {m.strength} · {m.form}
-          </option>
-        ))}
-      </datalist>
-      <button className="btn">Search</button>
+      {items.length > 0 && (
+        <div className="suggestions">
+          {items.map((m) => (
+            <a key={m._id} href={"#product/" + m._id}>
+              {m.imageUrl && (
+                <img
+                  width="38"
+                  height="38"
+                  alt=""
+                  src={m.imageUrl}
+                  referrerPolicy="no-referrer"
+                />
+              )}
+              {m.name} · {m.strength} {m.priceMinor > 0 && money(m.priceMinor)}
+            </a>
+          ))}
+        </div>
+      )}
+      <button className="btn">{tr("Search", "खोजें")}</button>
     </form>
   );
 }

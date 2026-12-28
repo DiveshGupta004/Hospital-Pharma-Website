@@ -1,3 +1,5 @@
+import { ui } from "../../services/labels";
+import { allowed } from "../../services/access";
 import {
   LayoutDashboard,
   Pill,
@@ -30,50 +32,54 @@ export const links = [
   ["settings", "Website settings", Settings, true],
 ];
 export default function Sidebar({ page, admin, site, close }) {
-  const { logout } = useAuth();
+  const { session, logout } = useAuth();
   return (
     <div className="rail">
       <a href="#home" className="brand">
-        <Activity />
+        {site.logoUrl ? (
+          <img src={site.logoUrl} alt="" width="40" height="40" />
+        ) : (
+          <Activity />
+        )}
         <span>
           {site.hospital || "Carewell"}
-          <small>Hospital Pharmacy</small>
+          <small>{ui("Hospital Pharmacy")}</small>
         </span>
       </a>
       {links
-        .filter((x) => admin || !x[3])
+        .filter((x) => admin || allowed(session.staff, x[0], x[3]))
         .map(([id, title, Icon]) => (
           <div key={id}>
             {["dashboard", "billing", "enquiries"].includes(id) && (
               <small>
                 {
                   {
-                    dashboard: "Workspace",
-                    billing: "Transactions",
-                    enquiries: "Communication",
+                    dashboard: ui("Workspace"),
+                    billing: ui("Transactions"),
+                    enquiries: ui("Communication"),
                   }[id]
                 }
               </small>
             )}
             <a
-              title={title}
+              title={ui(title)}
               href={href(id)}
               onClick={close}
               aria-current={page === id ? "page" : undefined}
             >
               <Icon />
-              <span>{title}</span>
+              <span>{ui(title)}</span>
             </a>
           </div>
         ))}
       <div className="railEnd">
-        <a href="#home" title="Public website">
+        <a href="#home" title={ui("Public website")}>
           <ArrowUpRight />
-          <span>Public website</span>
+          <span>{ui("Public website")}</span>
         </a>
-        <button onClick={logout} title="Sign out">
+        <button onClick={logout} title={ui("Sign out")}>
           <LogOut />
-          <span>Sign out</span>
+          <span>{ui("Sign out")}</span>
         </button>
       </div>
     </div>

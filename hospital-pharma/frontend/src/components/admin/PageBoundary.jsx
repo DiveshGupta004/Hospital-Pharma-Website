@@ -1,3 +1,4 @@
+import { ui } from "../../services/labels";
 import { Component } from "react";
 export default class PageBoundary extends Component {
   state = { failed: false };
@@ -8,13 +9,16 @@ export default class PageBoundary extends Component {
     if (!this.state.failed) return this.props.children;
     return (
       <div role="alert">
-        <strong>{this.props.title} could not be displayed.</strong>
+        <strong>
+          {this.props.title} {ui("could not be displayed.")}
+        </strong>
         <p>
-          Retry loading the records. If this continues, check that both project
-          folders are from the same release.
+          {ui(
+            "Retry loading the records. If this continues, check that both project folders are from the same release.",
+          )}{" "}
         </p>
-        <button onClick={this.props.retry}>Retry</button> ·{" "}
-        <a href="#staff/dashboard">Dashboard</a>
+        <button onClick={this.props.retry}>{ui("Retry")}</button> ·{" "}
+        <a href="#staff/dashboard">{ui("Dashboard")}</a>
       </div>
     );
   }

@@ -1,3 +1,4 @@
+import { ui } from "../../services/labels";
 import { useState } from "react";
 import { usePortal } from "../../context/PortalContext";
 import Heading from "../../components/admin/Heading";
@@ -25,8 +26,8 @@ export default function Enquiries() {
   }
   return (
     <>
-      <Heading title="Enquiries" />
-      {error && <p role="alert">{error}</p>}
+      <Heading title={ui("Enquiries")} />
+      {error && <p role="alert">{ui(error)}</p>}
       <DataTable
         rows={data.enquiries.filter((r) => !status || r.status === status)}
         search={(r) => r.name + " " + r.email + " " + r.message}
@@ -47,19 +48,19 @@ export default function Enquiries() {
             "Action",
             (r) => (
               <button disabled={busy} onClick={() => change(r)}>
-                {r.status === "new" ? "Resolve" : "Reopen"}
+                {ui(r.status === "new" ? "Resolve" : "Reopen")}
               </button>
             ),
           ],
         ]}
       >
         <select
-          aria-label="Enquiry status"
+          aria-label={ui("Enquiry status")}
           onChange={(e) => set(e.target.value)}
         >
-          <option value="">All enquiries</option>
-          <option value="new">New</option>
-          <option value="resolved">Resolved</option>
+          <option value="">{ui("All enquiries")}</option>
+          <option value="new">{ui("New")}</option>
+          <option value="resolved">{ui("Resolved")}</option>
         </select>
       </DataTable>
     </>
