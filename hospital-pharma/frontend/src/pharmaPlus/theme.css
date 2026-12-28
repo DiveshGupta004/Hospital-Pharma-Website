@@ -1,44 +1,195 @@
-
-.portal .plus{margin:12px 0 20px;overflow-wrap:anywhere}
-.portal .plus button,.portal .plus summary,.portal .plus a{cursor:pointer;color:#2256b8;padding:8px 12px;font-weight:700;background:#eef4ff;border-radius:10px}
-.portal .plus button:disabled{cursor:default;opacity:.5}
-.portal .plus summary{display:list-item}
-.portal .plus a{display:block;margin:4px}
-.portal .plus p,.portal .plus h3,.portal .plus details{margin:8px 0}
-.portal .plus input:not([type=checkbox]),.portal .plus select,.portal .plus textarea{border:1px solid #cbd8ea;border-radius:9px;padding:9px;display:block;max-width:100%;min-width:0;background:white;color:#132343}
-.portal .plus textarea{width:100%}
-.portal .tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.portal .tools>*{min-width:0}
-.portal .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px;margin:14px 0}
-.portal .metrics>*{background:#f4f8ff;border-radius:12px;padding:14px;min-width:0}
-.portal .metrics strong{display:block;font-size:1.3rem}
-.portal .bars{display:flex;gap:4px;align-items:end;overflow:auto;min-height:110px;margin-bottom:14px}
-.portal .bars button{flex:1;min-width:12px;max-width:50px;padding:0;border-radius:5px}
-.portal .bars button:hover{opacity:.72}
-.portal .desk>p[role=status]{border-radius:12px;padding:24px;background:linear-gradient(100deg,#ecf2fb,#fff,#ecf2fb);background-size:220%;animation:pharmaLoad 1.5s linear infinite}
-@keyframes pharmaLoad{to{background-position:220%}}
-@media(prefers-reduced-motion:reduce){.portal .desk>p[role=status]{animation:none}}
-@media screen{
-.pharmaNight .portal :is(.workspace,.desk,.sheet,.topbar,.metrics>*,th,td,dialog,input,textarea,select){background:#132339!important;color:#e6eefc!important;border-color:#334b6a!important}
-.pharmaNight .portal :is(h1,h2,h3,p,small,span,label,strong){color:#e6eefc}
-.pharmaNight .portal .badge{background:#215344}
-.pharmaNight .portal .badge.bad{background:#752b3c}
-.pharmaNight .portal .desk>p[role=status]{background:#233856}
+.portal .plus {
+  margin: 12px 0 20px;
+  overflow-wrap: anywhere;
 }
-@media(max-width:680px){
-.portal .plus.tools{align-items:start}
-.portal .plus .tools>*{max-width:100%}
-.portal .desk .overflow-x-auto{max-width:100%;overflow-x:auto}
-.portal .desk .overflow-x-auto th{position:sticky;top:0}
+.portal .plus button,
+.portal .plus summary,
+.portal .plus a {
+  cursor: pointer;
+  color: #2256b8;
+  padding: 8px 12px;
+  font-weight: 700;
+  background: #eef4ff;
+  border-radius: 10px;
 }
-@media print{
-.portal .rail,.portal .topbar,.portal .plus button,.portal .hidePrint,.portal .plus summary{display:none!important}
-.portal .workspace{margin:0!important;width:100%!important}
-.portal .desk{padding:0!important}
-.portal .plus .bars button{display:block!important;print-color-adjust:exact}
-.estimatePrint .portal *:not(:has(.estimate),.estimate,.estimate *){display:none!important}
-.estimatePrint .estimate{box-shadow:none;width:100%;margin:0;padding:0}
-.estimatePrint .estimate.narrow{max-width:72mm;font-size:11px}
-.estimatePrint .estimate .metrics{display:block}
-.estimatePrint .estimate input,.estimatePrint .estimate select{padding:0;border:none}
+.portal .plus button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+.portal .plus summary {
+  display: list-item;
+}
+.portal .plus a {
+  display: block;
+  margin: 4px;
+}
+.portal .plus p,
+.portal .plus h3,
+.portal .plus details {
+  margin: 8px 0;
+}
+.portal .plus input:not([type="checkbox"]),
+.portal .plus select,
+.portal .plus textarea {
+  border: 1px solid #cbd8ea;
+  border-radius: 9px;
+  padding: 9px;
+  display: block;
+  max-width: 100%;
+  min-width: 0;
+  background: white;
+  color: #132343;
+}
+.portal .plus textarea {
+  width: 100%;
+}
+.portal .tools {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.portal .tools > * {
+  min-width: 0;
+}
+.portal .metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: 10px;
+  margin: 14px 0;
+}
+.portal .metrics > * {
+  background: #f4f8ff;
+  border-radius: 12px;
+  padding: 14px;
+  min-width: 0;
+}
+.portal .metrics strong {
+  display: block;
+  font-size: 1.3rem;
+}
+.portal .bars {
+  display: flex;
+  gap: 4px;
+  align-items: end;
+  overflow: auto;
+  min-height: 110px;
+  margin-bottom: 14px;
+}
+.portal .bars button {
+  flex: 1;
+  min-width: 12px;
+  max-width: 50px;
+  padding: 0;
+  border-radius: 5px;
+}
+.portal .bars button:hover {
+  opacity: 0.72;
+}
+.portal .desk > p[role="status"] {
+  border-radius: 12px;
+  padding: 24px;
+  background: linear-gradient(100deg, #ecf2fb, #fff, #ecf2fb);
+  background-size: 220%;
+  animation: pharmaLoad 1.5s linear infinite;
+}
+@keyframes pharmaLoad {
+  to {
+    background-position: 220%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portal .desk > p[role="status"] {
+    animation: none;
+  }
+}
+@media screen {
+  .pharmaNight
+    .portal
+    :is(
+      .workspace,
+      .desk,
+      .sheet,
+      .topbar,
+      .metrics > *,
+      th,
+      td,
+      dialog,
+      input,
+      textarea,
+      select
+    ) {
+    background: #132339 !important;
+    color: #e6eefc !important;
+    border-color: #334b6a !important;
+  }
+  .pharmaNight .portal :is(h1, h2, h3, p, small, span, label, strong) {
+    color: #e6eefc;
+  }
+  .pharmaNight .portal .badge {
+    background: #215344;
+  }
+  .pharmaNight .portal .badge.bad {
+    background: #752b3c;
+  }
+  .pharmaNight .portal .desk > p[role="status"] {
+    background: #233856;
+  }
+}
+@media (max-width: 680px) {
+  .portal .plus.tools {
+    align-items: start;
+  }
+  .portal .plus .tools > * {
+    max-width: 100%;
+  }
+  .portal .desk .overflow-x-auto {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  .portal .desk .overflow-x-auto th {
+    position: sticky;
+    top: 0;
+  }
+}
+@media print {
+  .portal .rail,
+  .portal .topbar,
+  .portal .plus button,
+  .portal .hidePrint,
+  .portal .plus summary {
+    display: none !important;
+  }
+  .portal .workspace {
+    margin: 0 !important;
+    width: 100% !important;
+  }
+  .portal .desk {
+    padding: 0 !important;
+  }
+  .portal .plus .bars button {
+    display: block !important;
+    print-color-adjust: exact;
+  }
+  .estimatePrint .portal *:not(:has(.estimate), .estimate, .estimate *) {
+    display: none !important;
+  }
+  .estimatePrint .estimate {
+    box-shadow: none;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  .estimatePrint .estimate.narrow {
+    max-width: 72mm;
+    font-size: 11px;
+  }
+  .estimatePrint .estimate .metrics {
+    display: block;
+  }
+  .estimatePrint .estimate input,
+  .estimatePrint .estimate select {
+    padding: 0;
+    border: none;
+  }
 }

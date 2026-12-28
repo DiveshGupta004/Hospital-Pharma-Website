@@ -21,6 +21,8 @@ export const links = [
   ["inventory", "Inventory", Boxes],
   ["suppliers", "Suppliers", Truck, true],
   ["staff", "Staff", Users, true],
+  ["queue", "Patient requests", Mail],
+  ["operations", "Operations", Truck],
   ["billing", "Billing", ShoppingCart],
   ["sales", "Sales history", ReceiptText],
   ["reports", "Reports", ChartColumn, true],

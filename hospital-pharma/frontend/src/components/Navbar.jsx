@@ -12,6 +12,7 @@ export default function Navbar({ site, page }) {
     ["services", "Services"],
     ["about", "About us"],
     ["contact", "Contact"],
+    ["patient", "Patient portal"],
   ];
   return (
     <header>

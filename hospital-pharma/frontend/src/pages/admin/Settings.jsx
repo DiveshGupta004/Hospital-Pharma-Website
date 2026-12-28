@@ -14,7 +14,7 @@ export default function Settings() {
     lock(true);
     fail("");
     const body = Object.fromEntries(new FormData(e.currentTarget));
-    for (const k of ["announcements", "services"])
+    for (const k of ["announcements", "gallery", "testimonials", "services"])
       body[k] = body[k]
         .split("\n")
         .map((x) => x.trim())
@@ -47,6 +47,7 @@ export default function Settings() {
             ["email", "Email"],
             ["phone", "Phone"],
             ["address", "Address"],
+            ["emergency", "Emergency phone"],
           ].map(([name, label]) => (
             <label key={name}>
               {label}
@@ -58,9 +59,14 @@ export default function Settings() {
               />
             </label>
           ))}
-          {["services", "announcements"].map((k) => (
+          {["services", "announcements", "gallery", "testimonials"].map((k) => (
             <label className="capitalize" key={k}>
-              {k} (one per line)
+              {k === "gallery"
+                ? "Gallery · public HTTPS photo URLs"
+                : k === "testimonials"
+                  ? "Testimonials · approved quotes only"
+                  : k}{" "}
+              (one per line)
               <textarea
                 rows="4"
                 name={k}

@@ -9,6 +9,9 @@ export default function Prescriptions() {
         you take. Check with the pharmacy about required documents before your
         visit.
       </p>
+      <a className="btn mt-6" href="#patient">
+        Open patient portal
+      </a>{" "}
       <a className="link mt-6" href="#contact">
         Contact the pharmacy <ArrowRight />
       </a>

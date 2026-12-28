@@ -1,3 +1,4 @@
+import VisitorInfo from "../components/VisitorInfo";
 import illustration from "../assets/pharmacy.svg";
 import Finder from "../components/Finder";
 import Services from "../components/Services";
@@ -38,6 +39,7 @@ export default function Home({ site }) {
         </div>
       </section>
       <Services site={site} />
+      <VisitorInfo site={site} />
       {site.announcements?.length > 0 && (
         <section className="wrap section">
           <h2>Announcements</h2>

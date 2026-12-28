@@ -56,6 +56,34 @@ export default function Staff() {
           ],
           ["Role", "role"],
           [
+            "Permissions",
+            (r) =>
+              r.role === "admin"
+                ? "All"
+                : [
+                    ["canBill", "Billing"],
+                    ["canStock", "Stock"],
+                    ["canReview", "Review"],
+                  ].map(([k, l]) => (
+                    <label key={k}>
+                      <input
+                        type="checkbox"
+                        checked={r[k] !== false}
+                        onChange={() =>
+                          confirm("Change " + l + " permission?", r.email, () =>
+                            send(
+                              "staff/" + r._id,
+                              { [k]: r[k] === false },
+                              "PATCH",
+                            ),
+                          )
+                        }
+                      />
+                      {l}
+                    </label>
+                  )),
+          ],
+          [
             "Status",
             (r) => (
               <span className={"badge " + (!r.active ? "bad" : "")}>

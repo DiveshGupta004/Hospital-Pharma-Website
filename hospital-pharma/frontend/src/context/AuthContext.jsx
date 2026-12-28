@@ -6,6 +6,18 @@ export const useAuth = () => useContext(AuthContext);
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   useEffect(() => {
+    let live = true;
+    if (sessionStorage.getItem("staffLogin"))
+      api("auth/me", null, "cookie")
+        .then((staff) => {
+          if (live) setSession((prev) => prev || { staff, token: "cookie" });
+        })
+        .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  useEffect(() => {
     function expire(event) {
       if (session && event.detail === session.token) setSession(null);
     }
@@ -13,7 +25,9 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener("session-expired", expire);
   }, [session]);
   async function login(credentials) {
-    setSession(await api("auth/login", credentials));
+    const result = await api("auth/login", credentials);
+    setSession(result);
+    sessionStorage.setItem("staffLogin", "1");
     navigate("staff");
   }
   async function logout() {
@@ -25,6 +39,7 @@ export function AuthProvider({ children }) {
       );
     } finally {
       setSession(null);
+      sessionStorage.removeItem("staffLogin");
       navigate("home");
     }
   }

@@ -1,3 +1,4 @@
+import { upload } from "../../services/files";
 import { useState } from "react";
 import { Plus, Pill } from "lucide-react";
 import Heading from "../../components/admin/Heading";
@@ -18,6 +19,9 @@ const fields = [
 export default function Medicines() {
   const {
     data: { medicines },
+    token,
+    refresh,
+    notify,
     admin,
     open,
     confirm,
@@ -28,7 +32,12 @@ export default function Medicines() {
     open({
       title: row ? "Edit medicine" : "Add medicine",
       fields,
-      initial: row || { lowStock: 10 },
+      initial: row
+        ? {
+            ...row,
+            imageUrl: row.imageUrl?.startsWith("/") ? "" : row.imageUrl,
+          }
+        : { lowStock: 10 },
       submit: (values) =>
         row
           ? send("medicines/" + row._id, values, "PUT")
@@ -75,6 +84,26 @@ export default function Medicines() {
             (m) => (
               <div className="buttons">
                 <button onClick={() => edit(m)}>Edit</button>
+                <label className="cursor-pointer">
+                  Upload photo
+                  <input
+                    className="sr-only"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={async (e) => {
+                      const el = e.target;
+                      try {
+                        await upload("care/photo/" + m._id, el.files[0], token);
+                        refresh();
+                        notify("Photo saved");
+                      } catch (err) {
+                        notify(err.message);
+                      } finally {
+                        el.value = "";
+                      }
+                    }}
+                  />
+                </label>
                 {admin && (
                   <button
                     className="warn"

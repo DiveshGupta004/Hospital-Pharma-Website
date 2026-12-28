@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { usePortal } from "../../context/PortalContext";
+import Insights from "../../pharmaPlus/Insights";
+import Closing from "../../pharmaPlus/Closing";
 import Heading from "../../components/admin/Heading";
 import Tabs from "../../components/common/Tabs";
 import DataTable from "../../components/admin/DataTable";
@@ -20,6 +22,8 @@ export default function Reports() {
         title="Reports"
         subtitle="Revenue is grouped by UTC date and currency."
       />
+      <Insights />
+      <Closing />
       <div className="duo">
         <RevenueChart items={daily} />
         <div className="sheet padded">

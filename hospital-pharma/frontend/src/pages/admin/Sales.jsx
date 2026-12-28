@@ -5,6 +5,21 @@ import DataTable from "../../components/admin/DataTable";
 import { money, date, ref, net } from "../../services/portal";
 export default function Sales() {
   const { data, admin, open, send } = usePortal();
+  function due(s) {
+    return net(s) - (s.payments || []).reduce((n, p) => n + p.amountMinor, 0);
+  }
+  function settle(s) {
+    const reference = ref();
+    open({
+      title: due(s) > 0 ? "Record payment" : "Record refund paid",
+      body:
+        "Confirm external transfer of " + money(Math.abs(due(s)), s.currency),
+      fields: [
+        ["method", "Method", ["Cash", "Card", "UPI"].map((x) => [x, x])],
+      ],
+      submit: (d) => send("sales/" + s._id + "/payments", { ...d, reference }),
+    });
+  }
   function details(s) {
     open({
       title: "Sale details",
@@ -20,6 +35,11 @@ export default function Sales() {
           {s.refunds.map((r) => (
             <p key={r.reference}>
               {date(r.at)} · {r.reason} · −{money(r.amountMinor, s.currency)}
+            </p>
+          ))}
+          {s.payments?.map((p) => (
+            <p key={p._id}>
+              {date(p.at)} · {p.method} · {money(p.amountMinor, s.currency)}
             </p>
           ))}
           <h3>Net {money(net(s), s.currency)}</h3>
@@ -74,6 +94,18 @@ export default function Sales() {
           ],
           ["Date", (s) => date(s.createdAt)],
           ["Gross", (s) => money(s.totalMinor, s.currency)],
+          [
+            "Payment",
+            (s) =>
+              due(s) ? (
+                <button onClick={() => settle(s)}>
+                  {due(s) > 0 ? "Collect " : "Refund "}
+                  {money(Math.abs(due(s)), s.currency)}
+                </button>
+              ) : (
+                "Settled"
+              ),
+          ],
           ["Net", (s) => money(net(s), s.currency)],
           [
             "Actions",

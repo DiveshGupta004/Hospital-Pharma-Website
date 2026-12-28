@@ -1,7 +1,11 @@
-import Tools from "../pharmaPlus/Tools"
-import Insights from "../pharmaPlus/Insights"
-import BatchTools from "../pharmaPlus/BatchTools"
-import "../pharmaPlus/theme.css"
+import PageBoundary from "../components/admin/PageBoundary";
+import Operations from "../pages/admin/Operations";
+import Queue from "../pages/admin/Queue";
+
+import Tools from "../pharmaPlus/Tools";
+
+import BatchTools from "../pharmaPlus/BatchTools";
+import "../pharmaPlus/theme.css";
 import { useEffect, useState } from "react";
 import Sidebar, { links } from "../components/admin/Sidebar";
 import Topbar from "../components/admin/Topbar";
@@ -36,6 +40,8 @@ export default function AdminLayout({ section, site, setSite, alerts }) {
     inventory: Inventory,
     suppliers: Suppliers,
     staff: Staff,
+    operations: Operations,
+    queue: Queue,
     billing: Billing,
     sales: Sales,
     reports: Reports,
@@ -133,12 +139,19 @@ export default function AdminLayout({ section, site, setSite, alerts }) {
                 {error} <button onClick={refresh}>Retry</button>
               </div>
             ) : data?.page === page ? (
-              <>
-  <Tools />
-  {page==="reports" && admin && <Insights />}
-  {page==="inventory" && <BatchTools />}
-  <View key={page + String(alerts)} alerts={alerts} />
-</>
+              <PageBoundary
+                key={page}
+                title={title}
+                retry={() => {
+                  set(undefined);
+                  refresh();
+                }}
+              >
+                <Tools />
+
+                {page === "inventory" && <BatchTools />}
+                <View key={page + String(alerts)} alerts={alerts} />
+              </PageBoundary>
             ) : (
               <p role="status">Loading {title}…</p>
             )}

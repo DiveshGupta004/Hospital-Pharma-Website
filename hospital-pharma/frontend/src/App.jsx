@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import MainLayout from "./layouts/MainLayout";
 import { api } from "./services/api";
+import Patient from "./pages/Patient";
 import Home from "./pages/Home";
 import Catalog from "./pages/Catalog";
 import Product from "./pages/Product";
@@ -16,6 +17,8 @@ function CurrentPage({ page, query, site }) {
   switch (page) {
     case "medicines":
       return <Catalog query={query} />;
+    case "patient":
+      return <Patient />;
     case "about":
       return <About site={site} />;
     case "prescriptions":

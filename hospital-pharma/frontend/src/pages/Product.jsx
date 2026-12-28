@@ -20,6 +20,11 @@ export default function Product({ id }) {
             <p>
               {m.strength} · {m.form} · {m.manufacturer}
             </p>
+            <p>
+              {m.available
+                ? "Available stock recorded"
+                : "No available stock recorded"}
+            </p>
             <p>{m.description}</p>
             {m.priceMinor > 0 && (
               <strong>
