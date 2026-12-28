@@ -128,3 +128,36 @@ r.post("/orders/:id/pay", async (req, res) => {
   res.json(order);
 });
 export default r;
+
+import PDFDocument from "pdfkit";
+r.get("/orders/:id/pdf", async (req, res) => {
+  const o = found(await Order.findById(objectId.parse(req.params.id)));
+  const [m, s] = await Promise.all([
+    Medicine.findById(o.medicine),
+    Supplier.findById(o.supplier),
+  ]);
+  const pdf = new PDFDocument({ size: "A4" });
+  res.type("application/pdf").attachment("purchase-order.pdf");
+  pdf.pipe(res);
+  const amount = (n) =>
+    "INR " + (n / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+  pdf
+    .fillColor("#1a4180")
+    .fontSize(24)
+    .text("Purchase order")
+    .moveDown()
+    .fontSize(14)
+    .text(o.reference)
+    .text(
+      new Date(o.createdAt).toISOString().slice(0, 10) + "   /   " + o.status,
+    )
+    .moveDown()
+    .fillColor("#162339")
+    .text("Supplier   " + (s?.name || o.supplier))
+    .moveDown()
+    .text([m?.name || o.medicine, m?.strength, m?.form].join(" "))
+    .text(o.quantity + " units at " + amount(o.costMinor))
+    .moveDown()
+    .text("Total   " + amount(o.costMinor * o.quantity))
+    .end();
+});

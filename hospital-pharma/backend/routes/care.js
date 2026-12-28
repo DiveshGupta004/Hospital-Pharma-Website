@@ -4,7 +4,8 @@ import sharp from "sharp";
 import bcrypt from "bcryptjs";
 import { randomBytes, createHash } from "node:crypto";
 import { z } from "zod";
-import { Patient, Request, Photo } from "../models/Care.js";
+import { Website } from "../models/Operations.js";
+import { Picture, Patient, Request, Photo } from "../models/Care.js";
 import Medicine from "../models/Medicine.js";
 import { found, fail, Sale } from "../models/Operations.js";
 import { invoice } from "./sales.js";
@@ -146,6 +147,51 @@ r.get("/photo/:id", async (req, res) => {
     .type("jpeg")
     .send(found(await Photo.findOne({ medicine: id(req) })).image);
 });
+function picture(path, owner, auth) {
+  r.get(path, ...auth, async (req, res) => {
+    const pic = await Picture.findOne({ owner: owner(req) });
+    if (!pic) return res.sendStatus(204);
+    res.type("jpeg").send(pic.image);
+  });
+  r.post(path, ...auth, imageBody, async (req, res) => {
+    const file = await image(req);
+    await Picture.updateOne(
+      { owner: owner(req) },
+      {
+        image: await sharp(file)
+          .resize(240, 240, { fit: "contain", background: "white" })
+          .jpeg()
+          .toBuffer(),
+      },
+      { upsert: true },
+    );
+    res.json({ ok: true });
+  });
+}
+picture("/staff-avatar", (req) => "staff-" + req.staff.id, [requireStaff]);
+r.post("/logo", requireStaff, requireAdmin, imageBody, async (req, res) => {
+  const file = await image(req);
+  await Picture.updateOne(
+    { owner: "logo" },
+    {
+      image: await sharp(file)
+        .resize(240, 240, { fit: "contain", background: "white" })
+        .jpeg()
+        .toBuffer(),
+    },
+    { upsert: true },
+  );
+  res.json(
+    await Website.findByIdAndUpdate(
+      "public",
+      { logoUrl: "/api/care/logo?v=" + Date.now() },
+      { upsert: true, returnDocument: "after" },
+    ),
+  );
+});
+r.get("/logo", async (req, res) =>
+  res.type("jpeg").send(found(await Picture.findOne({ owner: "logo" })).image),
+);
 const staff = [requireStaff, permission("canReview")];
 r.get("/queue", ...staff, async (req, res) =>
   res.json(
@@ -168,14 +214,21 @@ r.get("/queue/:id", ...staff, async (req, res) =>
     ),
 );
 r.patch("/queue/:id", ...staff, async (req, res) => {
-  const { status } = z
-    .strictObject({ status: z.enum(["Approved", "Declined"]) })
+  const { status, reason } = z
+    .strictObject({
+      status: z.enum(["Approved", "Declined"]),
+      reason: text(400).optional(),
+    })
+    .refine(
+      (d) => d.status !== "Declined" || !!d.reason,
+      "Give a reason for declining.",
+    )
     .parse(req.body);
   res.json(
     found(
       await Request.findOneAndUpdate(
         { _id: id(req), kind: { $ne: "Account recovery" }, status: "Pending" },
-        { status, reviewer: req.staff.id },
+        { status, reason, reviewer: req.staff.id },
         { returnDocument: "after" },
       ),
     ),
@@ -193,6 +246,19 @@ r.use(async (req, res, next) => {
   req.patient = patient;
   next();
 });
+picture("/avatar", (req) => "patient-" + req.patient.id, []);
+r.patch("/reminders/:id", async (req, res) => {
+  const { date } = z
+    .strictObject({ date: z.iso.date().nullable() })
+    .parse(req.body);
+  found(
+    await Sale.findOneAndUpdate(
+      { _id: id(req), patient: req.patient.id },
+      { reminderDate: date },
+    ),
+  );
+  res.json({ ok: true });
+});
 r.get("/me", async (req, res) => {
   const patient = req.patient.id;
   res.json({
@@ -200,7 +266,7 @@ r.get("/me", async (req, res) => {
     requests: await Request.find({ patient }).sort({ _id: -1 }),
     sales: await Sale.find({ patient })
       .select(
-        "reference createdAt items.name items.quantity items.returned totalMinor currency refunds.amountMinor",
+        "reference reminderDate createdAt items.name items.quantity items.returned totalMinor currency refunds.amountMinor",
       )
       .sort({ _id: -1 }),
   });
@@ -235,17 +301,15 @@ r.post("/prescriptions", limit, imageBody, async (req, res) => {
   res.status(201).json({ id: p.id });
 });
 r.get("/prescriptions/:id", async (req, res) =>
-  res
-    .type("jpeg")
-    .send(
-      found(
-        await Request.findOne({
-          _id: id(req),
-          patient: req.patient.id,
-          kind: "Prescription",
-        }).select("+image"),
-      ).image,
-    ),
+  res.type("jpeg").send(
+    found(
+      await Request.findOne({
+        _id: id(req),
+        patient: req.patient.id,
+        kind: "Prescription",
+      }).select("+image"),
+    ).image,
+  ),
 );
 r.get("/invoice/:id", async (req, res) =>
   invoice(

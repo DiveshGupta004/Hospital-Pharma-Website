@@ -18,6 +18,7 @@ export const Supplier = model("Supplier", {
 export const Website = model("Website", {
   _id: String,
   hospital: String,
+  logoUrl: String,
   address: String,
   email: String,
   phone: String,
@@ -31,6 +32,8 @@ export const Website = model("Website", {
 });
 export const Sale = model("Sale", {
   reference: { type: String, unique: true },
+  exchangeFor: String,
+  reminderDate: String,
   actor: id,
   patient: id,
   discountBps: Number,
@@ -70,6 +73,7 @@ export const Sale = model("Sale", {
       batch: id,
       quantity: Number,
       amountMinor: Number,
+      replacement: id,
       reason: String,
       at: Date,
       reference: String,

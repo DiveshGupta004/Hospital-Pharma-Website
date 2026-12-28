@@ -374,4 +374,21 @@ test("patient boundaries, receipts, shifts, tax, settlement and proportional ref
   await call("POST", "care/reset", reset, 400);
   assert.equal((await get(a, "me")).status, 401);
   assert.equal((await Batch.findById(batch.id)).quantity, 7);
+  const replacement = {
+    reference: "exchange1",
+    items: [{ batchId: batch.id, quantity: 1 }],
+    patient: a.id,
+    exchange: { sale: sale._id, refund: "R0" },
+    split: [
+      { method: "Cash", amountMinor: 50 },
+      { method: "UPI", amountMinor: 51 },
+    ],
+  };
+  await call("POST", "sales", { ...replacement, paidBy: "Cash" }, 400);
+  const next = await call("POST", "sales", replacement, 201);
+  assert.equal(next.currency, "INR");
+  assert.equal(next.exchangeFor, "QX");
+  assert.equal(next.payments.length, 2);
+  await call("POST", "sales", { ...replacement, reference: "exchange2" }, 409);
+  assert.equal((await Batch.findById(batch.id)).quantity, 6);
 });

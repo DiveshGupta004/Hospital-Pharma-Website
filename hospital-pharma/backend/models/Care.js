@@ -5,6 +5,10 @@ const make = (name, fields) =>
     name,
     new mongoose.Schema(fields, { timestamps: true, versionKey: false }),
   );
+export const Picture = make("Picture", {
+  owner: { type: String, unique: true },
+  image: Buffer,
+});
 export const Patient = make("Patient", {
   name: String,
   email: { type: String, unique: true },
@@ -18,6 +22,7 @@ export const Patient = make("Patient", {
 export const Request = make("CareRequest", {
   patient: { type: id, ref: "Patient" },
   kind: String,
+  reason: String,
   note: String,
   image: { type: Buffer, select: false },
   sale: id,

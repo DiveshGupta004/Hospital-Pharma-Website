@@ -1,4 +1,4 @@
-import { Patient } from "../models/Care.js";
+import { Picture, Patient } from "../models/Care.js";
 import { quote, balance, portion } from "../models/Pricing.js";
 import { permission } from "../middleware/auth.js";
 import { Router } from "express";
@@ -19,11 +19,7 @@ const item = z.strictObject({
   quantity: z.int().positive().max(1000000),
 });
 const reference = z.string().regex(/^[a-zA-Z0-9_-]{1,40}$/);
-const currency = () =>
-  z
-    .string()
-    .regex(/^[A-Z]{3}$/)
-    .parse(process.env.CURRENCY || "USD");
+const currency = () => "INR";
 router.get("/", (req, res) => list(req, res, Sale.find()));
 const rate = z.int().min(0).max(10000).default(0);
 const method = z.enum(["Cash", "UPI", "Card"]);
@@ -35,6 +31,14 @@ router.post("/", permission("canBill"), async (req, res) => {
       discountBps: rate,
       inclusive: z.boolean().default(true),
       paidBy: method.optional(),
+      split: z
+        .array(z.strictObject({ method, amountMinor: z.int().positive() }))
+        .min(2)
+        .max(3)
+        .optional(),
+      exchange: z
+        .strictObject({ sale: objectId, refund: reference })
+        .optional(),
       expectedMinor: z.int().nonnegative().optional(),
       expectedCurrency: z.string().optional(),
       items: z
@@ -127,6 +131,45 @@ router.post("/", permission("canBill"), async (req, res) => {
         at: new Date(),
         reference: data.reference,
       });
+    if (data.split) {
+      if (
+        data.paidBy ||
+        new Set(data.split.map((p) => p.method)).size !== data.split.length ||
+        data.split.reduce((n, x) => n + x.amountMinor, 0) !== sale.totalMinor
+      )
+        fail(400, "Split payments must match the total with distinct methods.");
+      for (const p of data.split)
+        sale.payments.push({
+          ...p,
+          actor,
+          at: new Date(),
+          reference: data.reference + "-" + p.method,
+        });
+    }
+    if (data.exchange) {
+      if (req.staff.role !== "admin") fail(403, "Administrator required.");
+      const previous = await Sale.findOneAndUpdate(
+        {
+          _id: data.exchange.sale,
+          currency: "INR",
+          patient: sale.patient ?? null,
+          refunds: {
+            $elemMatch: {
+              reference: data.exchange.refund,
+              replacement: { $exists: false },
+            },
+          },
+        },
+        { $set: { "refunds.$.replacement": sale._id } },
+        { session },
+      );
+      if (!previous)
+        fail(
+          409,
+          "Check the original return, currency and patient. A return can be exchanged once.",
+        );
+      sale.exchangeFor = previous.reference;
+    }
     await sale.save({ session });
     return sale;
   });
@@ -259,9 +302,10 @@ router.get("/:id", async (req, res) =>
 );
 router.get("/:id/invoice", async (req, res) => {
   const sale = found(await Sale.findById(objectId.parse(req.params.id)));
-  invoice(sale, res);
+  return invoice(sale, res);
 });
-export function invoice(sale, res) {
+export async function invoice(sale, res) {
+  const branding = await Picture.findOne({ owner: "logo" });
   const doc = new PDFDocument({ size: "A4", margin: 48 });
   const money = (n) => sale.currency + " " + (n / 100).toFixed(2);
   res.type("application/pdf").attachment("invoice-" + sale.id + ".pdf");
@@ -273,6 +317,7 @@ export function invoice(sale, res) {
     .fill("white")
     .rect(54, 62, 22, 6)
     .fill("white");
+  if (branding) doc.image(branding.image, 48, 48, { width: 34, height: 34 });
   doc.text("", 48, 92);
   doc.fillColor("#075d60").fontSize(20).text(sale.hospital);
   doc
