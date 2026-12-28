@@ -1,0 +1,177 @@
+import { useState } from "react";
+import { ShoppingCart, Plus, Trash2 } from "lucide-react";
+import Heading from "../../components/admin/Heading";
+import Invoice from "../../components/admin/Invoice";
+import DataTable from "../../components/admin/DataTable";
+import { usePortal } from "../../context/PortalContext";
+import { money, ref } from "../../services/portal";
+export default function Billing() {
+  const { data, send, open } = usePortal();
+  const [cart, update] = useState({}),
+    [bill, setBill] = useState(null),
+    [reference, setRef] = useState(ref);
+  const rows = data["inventory/batches"].filter(
+    (b) =>
+      b.status === "available" && data.meds.get(b.medicine)?.priceMinor > 0,
+  );
+  const price = (b) => data.meds.get(b.medicine).priceMinor;
+  const chosen = rows.filter((b) => cart[b._id] !== undefined);
+  const total = chosen.reduce((sum, b) => sum + price(b) * cart[b._id], 0);
+  function change(b, n) {
+    const next = { ...cart };
+    if (n === null) delete next[b._id];
+    else next[b._id] = n;
+    update(next);
+  }
+  function review() {
+    const items = chosen.map((b) => ({
+      batchId: b._id,
+      quantity: cart[b._id],
+    }));
+    open({
+      title: "Review sale",
+      body: (
+        <>
+          {chosen.map((b) => (
+            <p key={b._id}>
+              {data.drug(b.medicine)} · {b.batchNumber} × {cart[b._id]}
+            </p>
+          ))}
+          <h3>{money(total)}</h3>
+          <p>
+            Completing this sale deducts stock. The server uses current prices.
+            Payment is collected separately.
+          </p>
+        </>
+      ),
+      action: "Complete sale",
+      submit: async () => {
+        const sale = await send("sales", { reference, items });
+        setBill(sale);
+        update({});
+        setRef(ref());
+      },
+    });
+  }
+  if (bill)
+    return (
+      <div className="sheet padded">
+        <Heading title="Sale recorded" subtitle={bill.reference} />
+        <h2>{money(bill.totalMinor, bill.currency)}</h2>
+        <div className="buttons mt-5">
+          <Invoice sale={bill} />
+          <button className="primary" onClick={() => setBill(null)}>
+            New sale
+          </button>
+        </div>
+      </div>
+    );
+  return (
+    <>
+      <Heading
+        title="Billing"
+        subtitle="Only priced medicines with available stock appear here."
+      />
+      <div className="duo">
+        <DataTable
+          rows={rows}
+          search={(b) => data.drug(b.medicine) + " " + b.batchNumber}
+          columns={[
+            [
+              "Medicine",
+              (b) => (
+                <>
+                  {data.drug(b.medicine)}
+                  <small>
+                    {b.batchNumber} · Expires {b.expiryDate}
+                  </small>
+                </>
+              ),
+            ],
+            ["Stock", "quantity"],
+            ["Unit price", (b) => money(price(b))],
+            [
+              "Add",
+              (b) => (
+                <button
+                  aria-label={"Add " + b.batchNumber}
+                  onClick={() => change(b, (cart[b._id] || 0) + 1)}
+                  disabled={
+                    cart[b._id] >= b.quantity ||
+                    (!cart[b._id] && chosen.length >= 20)
+                  }
+                >
+                  <Plus />
+                </button>
+              ),
+            ],
+          ]}
+          empty="Receive stock and set medicine prices to start billing."
+        />
+        <div className="sheet padded">
+          <h2>
+            <ShoppingCart /> Current sale
+          </h2>
+          {!chosen.length && (
+            <p className="empty">Choose a batch to add it to this sale.</p>
+          )}
+          {chosen.map((b) => (
+            <div className="cartline" key={b._id}>
+              <b>{data.drug(b.medicine)}</b>
+              <small>
+                Batch {b.batchNumber} · {money(price(b))} each
+              </small>
+              <div className="row">
+                <input
+                  type="number"
+                  aria-label={"Quantity " + b.batchNumber}
+                  min="1"
+                  max={b.quantity}
+                  value={cart[b._id]}
+                  onChange={(e) =>
+                    change(
+                      b,
+                      e.target.value === "" ? "" : Number(e.target.value),
+                    )
+                  }
+                />
+                <strong>{money(cart[b._id] * price(b))}</strong>
+                <button aria-label="Remove" onClick={() => change(b, null)}>
+                  <Trash2 />
+                </button>
+              </div>
+            </div>
+          ))}
+          <div className="row my-5">
+            <b>Total</b>
+            <h2>{money(total)}</h2>
+          </div>
+          {chosen.length !== Object.keys(cart).length && (
+            <button onClick={() => update({})}>
+              Stock changed. Clear cart
+            </button>
+          )}
+          <button
+            className="primary w-full"
+            onClick={review}
+            disabled={
+              !chosen.length ||
+              chosen.length !== Object.keys(cart).length ||
+              chosen.some(
+                (b) =>
+                  !Number.isInteger(cart[b._id]) ||
+                  cart[b._id] < 1 ||
+                  cart[b._id] > b.quantity,
+              )
+            }
+          >
+            Review sale
+          </button>
+          <small className="mt-4">
+            Check sales history before retrying a timed-out sale.
+          </small>
+        </div>
+      </div>
+    </>
+  );
+}
